@@ -67,7 +67,7 @@ If you're using one of these products, migrate to a supported version or product
 
 | Product           | Version      | Lifecycle Status | EOL Date           | Replacement product or version |
 | ----------------- | ------------ | ---------------- | ------------------ | ------------------------------ |
-| Chef Automate     | Latest       | Deprecated       | November 30, 2027  | Chef 360 Platform              |
+| Chef Automate     | 4.x          | Deprecated       | November 30, 2027  | Chef 360 Platform              |
 | Chef Habitat      | <2.x         | Deprecated       | August 31, 2027    | Chef Habitat 2.x               |
 | Chef Infra Client | 18.x         | Deprecated       | August 31, 2027    | Chef Infra Client 19.x         |
 | Chef InSpec       | 5.x, 6.x     | Deprecated       | August 31, 2027    | Chef InSpec 7.x                |
