@@ -1,5 +1,5 @@
 +++
-title = "The Chef way of using Chef Agentless Mode"
+title = "Chef way of using Chef Agentless configuration management"
 description = "Use Chef Infra Client in Agentless Mode to apply a recipe to a remote Linux server over SSH without installing Chef Infra Client on the target."
 draft = false
 gh_repo = "chef-web-docs"
@@ -7,7 +7,7 @@ gh_repo = "chef-web-docs"
 [menu.overview]
   identifier = "overview/solutions/infra_management/agentless_mode"
   parent = "overview/solutions/infra_management"
-  title = "Chef Agentless Mode"
+  title = "Chef Agentless configuration management"
   weight = 6
 +++
 
