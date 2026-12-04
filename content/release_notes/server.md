@@ -19,7 +19,7 @@ summary = "Chef Infra Server release notes"
 
 ## Chef Infra Server 15.10.131
 
-Release date: December 3, 2026
+Release date: December 17, 2026
 
 ### Security
 
