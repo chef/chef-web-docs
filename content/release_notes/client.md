@@ -19,6 +19,8 @@ summary = "Chef Infra Client release notes"
 
 ## Chef Infra Client 19.4.46.1
 
+Release date: December 10, 2026
+
 ### Dependency updates
 
 - Updated Ruby from 3.4.10 to 3.4.13.
