@@ -8,124 +8,61 @@ parent = "install/installer"
 weight = 200
 +++
 
-## Conflicts with Chef Workstation
+The recovery behavior below applies to packages built with the corresponding installer and migration-tool changes.
+Older packages may require different recovery steps.
 
-If the Chef Workstation is already on your system, the installation process fails with a conflict.
+## Conflicts with Omnibus Chef Workstation or ChefDK
 
-- On Debian-based systems, the installer returns the following error:
+The installer refuses to run when it detects Omnibus-based Chef Workstation or ChefDK.
+Habitat-based Chef Workstation can coexist with Chef Infra Client.
+Recent packages check for this conflict before installing.
+Older packages may fail during post-install instead.
 
-  ```sh
-  Selecting previously unselected package chef-infra-client.
-  dpkg: regarding chef-ice-19.2.rc3-linux.deb containing chef-infra-client:
-  chef-infra-client conflicts with chef-workstation
-    chef-workstation (version 0.4.2-1) is present and installed.
+To resolve a conflict, uninstall the Omnibus product or upgrade to Habitat-based Chef Workstation, then reinstall the Chef Infra Client package.
+See the [Chef Workstation uninstall guide](/workstation/26.2/uninstall/).
+If a previous DEB or RPM install failed during post-install, reinstall the package after resolving the conflict; configuring the existing DEB alone may fail because the staged bundle was removed.
 
-  dpkg: error processing archive chef-ice-19.2.rc3-linux.deb (--install):
-  conflicting packages - not installing chef-infra-client
-  Errors were encountered while processing:
-  chef-ice-19.2.rc3-linux.deb
-  ```
+## Invalid license
 
-- On RPM-based systems, the installer returns the following error:
+Check that your Progress Chef license is valid and configure it for Chef Infra Client separately.
+The [installer configuration guide](..) explains how to pass `CHEF_LICENSE_KEY` and `CHEF_LICENSE_SERVER` to the migration tool.
+Don't include license keys when sharing logs.
 
-  ```sh
-  Error:
-  Problem: package chef-ice-19.2.rc3-linux from @System conflicts with chef-workstation provided by chef-workstation-25.1.1074-1.amazon2023.x86_64 from @commandline
-    - conflicting requests
-    - problem with installed package chef-ice-19.2.rc3-linux
-  (try to add '--allowerasing' to command line to replace conflicting packages or '--skip-broken' to skip uninstallable packages)
-  ```
+## Logs
 
-- On Windows, the Windows Package Manager displays the following error:
+| Platform | Log location |
+| --- | --- |
+| Linux and macOS | Package manager output and `/var/log/chef-hab-migrate.log`. |
+| Windows | Migration log at `%TEMP%\chef-migration-logs\chef-hab-migrate.log` for the installer account and installer output at `C:\ProgramData\Chef\Logs\chef-infra-install.log`. |
 
-  ```plain
-  Chef Workstation is installed. Please uninstall it before installing Chef Infra (air-gapped).
-  ```
+For MSI failures, capture a verbose Windows Installer log with `/l*v <LOG_PATH>`.
+The installer account is normally SYSTEM, so its temporary directory may differ from the interactive user's.
+MSI exit code `1603` indicates a failure; `3010` indicates success with a reboot required.
 
-To resolve the error:
+## Repair an interrupted installation
 
-1. [Uninstall Chef Workstation](https://docs.chef.io/workstation/26/uninstall/).
-1. [Reinstall Chef Infra Client](..).
+If post-install fails after the package manager records the package, an incomplete release may remain.
+After correcting the error, reinstall the same package and supply the settings again.
+On Linux, use the appropriate command:
 
-## Error: Invalid license
-
-The installation process requires a valid Progress Chef License key.
-
-The installer returns the following error if you don't add a valid license:
-
-```sh
-Validating chef-client license with https://services.chef.io
-Invalid License Key: ssfree-833b40cf-336a-42ee-b71d-f14a0
-chef-client installation failed. Error: invalid license
-warning: %post(chef-infra-client-19.1.0-1.amzn2.x86_64) scriptlet failed, exit status 1
-
-Error in POSTIN scriptlet in rpm package chef-infra-client
-  Verifying        : chef-infra-client-19.1.0-1.amzn2.x86_64
+```shell
+sudo dpkg -i "chef-ice-<VERSION>-linux.deb"
 ```
 
-To resolve this error:
+```shell
+sudo rpm -Uvh --replacepkgs "chef-ice-<VERSION>-linux.rpm"
+```
 
-1. Add a valid Progress Chef License key to your machine's environment:
+Replace `<VERSION>` with the package version.
+On macOS, rerun `installer -pkg "<PATH_TO_PKG>" -target /` with administrator privileges.
+On Windows, use the same MSI filename recorded at installation and pass the settings again:
 
-    {{< accordion-list data-multi-expand="true" data-allow-all-closed="true" >}}
-    {{< accordion-item accordion-title="Add license key on Linux" accordion-title-link="add-license-key-linux" >}}
+```powershell
+msiexec /i "chef-ice-<VERSION>-windows.msi" REINSTALL=ALL REINSTALLMODE=vamus CHEF_PRESERVE_OMNIBUS=1 CHEF_SKIP_OLD_RELEASE_REMOVAL=1 /qn /norestart /l*v C:\chef-ice-repair.log
+```
 
-    Add a Progress Chef license key on Linux:
+Choose the settings that match your installation.
+Don't create an empty `IDENT` file to repair an incomplete release.
 
-    ```sh
-    export CHEF_LICENSE_KEY=<LICENSE_KEY>
-    ```
-
-    Replace `<LICENSE_KEY>` with your Progress Chef license key.
-
-    {{< /accordion-item >}}
-    {{< accordion-item accordion-title="Add license key on Windows" accordion-title-link="add-license-key-windows" >}}
-
-    Add a Progress Chef license key on Windows:
-
-    ```ps1
-    [System.Environment]::SetEnvironmentVariable("CHEF_LICENSE_KEY", "<LICENSE_KEY>", "Machine")
-    ```
-
-    Replace `<LICENSE_KEY>` with your Progress Chef license key.
-
-    {{< /accordion-item >}}
-    {{< /accordion-list >}}
-
-2. Install Chef Infra Client:
-
-    {{< accordion-list data-multi-expand="false" data-allow-all-closed="true" id="install-infra-client" >}}
-    {{< accordion-item accordion-title="Install on Debian distributions" accordion-title-link="install-infra-client-deb" >}}
-
-    Install on Debian-based distributions:
-
-    ```sh
-    sudo -E dpkg -i chef-ice-19.2.rc3-linux.deb
-    ```
-
-    {{< /accordion-item >}}
-    {{< accordion-item accordion-title="Install on RPM distributions" accordion-title-link="install-infra-client-rpm">}}
-
-    Install on RPM-based distributions using the `dnf reinstall` command:
-
-    ```sh
-    sudo -E dnf reinstall chef-ice-19.2.rc3-linux.rpm
-    ```
-
-    {{< /accordion-item >}}
-    {{< accordion-item accordion-title="Install on Windows" accordion-title-link="install-infra-client-windows">}}
-
-    Install on Windows:
-
-    - Double-click on the MSI package and install using the Windows Package Manager.
-
-    or:
-
-    - Install the MSI package with Powershell:
-
-      ```sh
-      msiexec /i "chef-ice-19.2.rc3-windows.msi"
-      ```
-
-    {{< /accordion-item >}}
-    {{< /accordion-list >}}
+If a Linux or macOS installation fails before post-install starts, a `/tmp/chef_env` settings file can remain.
+Check for and securely remove any stale file before retrying or installing another package.

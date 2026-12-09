@@ -18,17 +18,17 @@ See the [Chef Infra Client supported platforms](/platforms/#chef-infra-client-su
 
 ## Native installers
 
-The [Chef Infra Client native installers](installer) provide an efficient way to install Chef Infra Client on Debian and RPM-based distributions.
-You can download and install the pre-built `.msi`, `.deb`, or `.rpm` packages using your existing package management tools, simplifying the deployment process for managing system configurations.
+The [Chef Infra Client native installers](installer) provide packages for Windows, macOS, Debian, and RPM-based Linux distributions.
+Availability depends on the platform and package release.
 
 ## Migration tool
 
-The [Chef Infra Client migration tool](migration_tool) (`chef-migrate`) allows you to install or upgrade Chef Infra Client to the latest version in both online and air-gapped environments.
+The [Chef Infra Client migration tool](migration_tool) (`migrate-ice`) lets you install or upgrade Chef Infra Client in online and air-gapped environments.
 
 **Key functions:**
 
 - **Fresh installation:** Install Chef Infra Client
-- **Side-by-side installation:** Install Chef Infra Client and remove or keep the previous Infra Client version. If you keep the previous version in side-by-side mode, the path to the most recent version takes precedence
+- **Side-by-side installation:** Keep the existing Omnibus installation or older Habitat releases using the applicable options
 - **Omnibus upgrade:** Upgrade from Omnibus-based Chef Infra Client 17.x or 18.x versions
 - **Habitat upgrade:** Upgrade from Habitat-packaged Chef Infra Client releases
 

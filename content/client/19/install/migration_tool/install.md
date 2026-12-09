@@ -8,234 +8,88 @@ parent = "install/migration_tool"
 weight = 20
 +++
 
-This page documents how to install Chef Infra Client in an online environment.
-
-## Supported platforms
-
-See the [Chef Infra Client supported platforms](/platforms/#chef-infra-client-support-19) documentation.
+Use the migration tool to install Chef Infra Client on a system without an existing Chef Infra Client installation.
+For an existing installation, follow the [online upgrade guide](../upgrade_online/).
 
 ## Prerequisites
 
-- a valid Chef License key
+- A supported platform and architecture. See the [Chef Infra Client supported platforms](/platforms/#chef-infra-client-support-19).
+- Root privileges on Linux or macOS, or an elevated PowerShell session on Windows.
+- Network access to download the migration tool and Chef Infra Client.
+- A valid Progress Chef license key for the version download.
+- No Omnibus-based Chef Workstation or ChefDK installation on the target.
 
-## Install Chef Infra Client on Linux
+## Download the migration tool
 
-To install Chef Infra Client on Linux, follow these steps:
+To obtain the tool for your target platform:
 
-1. Optional: Verify that Chef Infra Client isn't already installed on your system:
+1. Retrieve the migration-tool package metadata:
 
-    ```sh
-    chef-client --version
-    ```
+   ```shell
+   curl -fsSL "https://chefdownload-commercial.chef.io/stable/migrate-ice/packages?v=<TOOL_VERSION>&license_id=<LICENSE_ID>"
+   ```
 
-1. Get the latest version number of the Infra Client migration tool (migrate-ice).
+   Replace `<TOOL_VERSION>` with the migration-tool version and `<LICENSE_ID>` with your license ID.
+   The endpoint returns metadata, not the archive.
+   Select the download URL for your operating system and architecture from the response.
+   In Windows PowerShell, use `curl.exe` instead of `curl`.
 
-    ```sh
-    curl "https://chefdownload-commercial.chef.io/stable/migrate-ice/versions/latest?license_id=<LICENSE_ID>"
-    ```
+1. Download and extract the matching archive on the target.
+   For Linux or macOS, replace `<MIGRATION_TOOL_URL>` with the selected URL:
 
-    Replace `<LICENSE_ID>` with your Progress Chef License ID.
+   ```shell
+   curl -fL "<MIGRATION_TOOL_URL>" -o migrate-ice.tar.gz
+   mkdir -p migrate-ice
+   tar -xzf migrate-ice.tar.gz -C migrate-ice
+   ```
 
-    The response returns the latest version.
+   For Windows, run:
 
-1. Download the Chef Infra Client migration tool using curl or Wget.
+   ```powershell
+   Invoke-WebRequest -Uri "<MIGRATION_TOOL_URL>" -OutFile "migrate-ice.zip"
+   Expand-Archive -Path "migrate-ice.zip" -DestinationPath "migrate-ice"
+   ```
 
-    {{< accordion-list id="download-migration-tool-curl-wget-linux" data-allow-all-closed="true" >}}
+1. Verify the tool and its available options:
 
-    {{< accordion-item accordion-title-link="download-migration-tool-with-curl-linux" accordion-title="Download migration tool with curl" >}}
+   ```shell
+   ./migrate-ice/migrate-ice --version
+   ./migrate-ice/migrate-ice apply online --help
+   ```
 
-    Download the migration tool using curl:
+   On Windows, use `.\migrate-ice\migrate-ice.exe` in place of `./migrate-ice/migrate-ice`.
 
-    ```sh
-    curl -o migration-tools-<VERSION>-linux.tar.gz "https://chefdownload-commercial.chef.io/stable/migrate-ice/packages?v=<VERSION>&license_id=<LICENSE_ID>"
-    ```
+## Install Chef Infra Client
 
-    Replace:
+To install a specific Chef Infra Client version:
 
-    - `<VERSION>` with the version number from the previous step
-    - `<LICENSE_ID>` with your Progress Chef License ID
+1. Run the migration tool on Linux or macOS:
 
-    {{< /accordion-item >}}
+   ```shell
+   sudo ./migrate-ice/migrate-ice apply online --fresh-install --chef-version <CLIENT_VERSION> --license-key "<LICENSE_KEY>"
+   ```
 
-    {{< accordion-item accordion-title-link="download-migration-tool-with-wget-linux" accordion-title="Download migration tool with Wget" >}}
+   On Windows, run this command in an elevated PowerShell session:
 
-    Download the migration tool using Wget:
+   ```powershell
+   .\migrate-ice\migrate-ice.exe apply online --fresh-install --chef-version <CLIENT_VERSION> --license-key "<LICENSE_KEY>"
+   ```
 
-    ```sh
-    wget -O "migration-tools-<VERSION>-linux.tar.gz" "https://chefdownload-commercial.chef.io/stable/migrate-ice/packages?v=<VERSION>&license_id=<LICENSE_ID>"
-    ```
+   Replace `<CLIENT_VERSION>` with a three-part Chef Infra Client 19 version and `<LICENSE_KEY>` with your license key.
+   The tool verifies a version download against the download metadata's SHA-256 checksum in supported versions.
+   Alternatively, specify `--download-url "<CHEF_TAR_URL>"` and, on supported versions, `--sha256 <CHECKSUM>`.
+   See the [CLI reference](../reference/) for options and version-specific behavior.
 
-    Replace:
+1. Verify the installation in a new shell:
 
-    - `<VERSION>` with the version number from the previous step
-    - `<LICENSE_ID>` with your Progress Chef License ID
+   ```shell
+   chef-client --version
+   ```
 
-    {{< /accordion-item >}}
-
-    {{< /accordion-list >}}
-
-1. Extract the migration tool and make it executable.
-
-    ```sh
-    tar -xvf migration-tools-<VERSION>-linux.tar.gz -C /path/to/temp/folder
-    cd /path/to/temp/folder
-    chmod +x migrate-ice
-    mv migrate-ice /usr/local/bin/
-    ```
-
-1. Optional: Verify that the migration tool is installed.
-
-    ```sh
-    migrate-ice --help
-    ```
-
-    The migration tool returns available commands and usage guidelines.
-
-1. Install Chef Infra Client using [`migrate-ice apply`](reference):
-
-    You can install Chef Infra Client using specifying a download URL or an Infra Client version number.
-
-    {{< accordion-list id="migrate-ice-download-linux" data-allow-all-closed="true" >}}
-    {{< accordion-item accordion-title-link="migrate-ice-download-url-linux" accordion-title="Specify download URL" >}}
-
-    ```sh
-    sudo migrate-ice apply online --fresh-install --download-url "<CHEF_TAR_DOWNLOAD_URL>"
-    ```
-
-    Replace `<CHEF_TAR_DOWNLOAD_URL>` with the Chef Infra Client package download URL.
-
-    {{< /accordion-item >}}
-    {{< accordion-item accordion-title-link="migrate-ice-download-version-number-linux" accordion-title="Specify version number" >}}
-
-    ```sh
-    sudo migrate-ice apply online --fresh-install --chef-version <VERSION> --license-key "<LICENSE_KEY>"
-    ```
-
-    Replace:
-
-    - `<VERSION>` with the Chef Infra Client version number (for example, `19.1.150`)
-    - `<LICENSE_KEY>` with your Progress Chef License key
-
-    {{< /accordion-item >}}
-    {{< /accordion-list >}}
-
-1. Verify the Chef Infra Client installation.
-
-    ```sh
-    chef-client --version
-    ```
-
-## Install Chef Infra Client on Windows
-
-To install Chef Infra Client on Windows, follow these steps:
-
-1. Optional: Verify that Chef Infra Client isn't already installed on your system:
-
-    ```powershell
-    chef-client --version
-    ```
-
-1. Get the latest version number of the Infra Client migration tool (migrate-ice):
-
-    ```powershell
-    curl "https://chefdownload-commercial.chef.io/stable/migrate-ice/versions/latest?license_id=<LICENSE_ID>"
-    ```
-
-    Replace `<LICENSE_ID>` with your Progress Chef License ID.
-
-    The response returns the latest version.
-
-1. Download the migration tool using curl or PowerShell:
-
-    {{< accordion-list id="download-migration-tool-curl-powershell-windows" data-allow-all-closed="true" >}}
-
-    {{< accordion-item accordion-title-link="download-migration-tool-with-curl-windows" accordion-title="Download migration tool with curl" >}}
-
-    Download the migration tool using curl:
-
-    ```powershell
-    curl -o migration-tools-<VERSION>-windows.zip "https://chefdownload-commercial.chef.io/stable/migrate-ice/packages?v=<VERSION>&license_id=<LICENSE_ID>"
-    ```
-
-    Replace:
-
-    - `<VERSION>` with the version number from the previous step
-    - `<LICENSE_ID>` with your Progress Chef License ID
-
-    {{< /accordion-item >}}
-
-    {{< accordion-item accordion-title-link="download-migration-tool-with-powershell-windows" accordion-title="Download migration tool with PowerShell" >}}
-
-    Download the migration tool using PowerShell:
-
-    ```powershell
-    Invoke-WebRequest -Uri "https://chefdownload-commercial.chef.io/stable/migrate-ice/packages?v=<VERSION>&license_id=<LICENSE_ID>" -OutFile "migration-tools-<VERSION>-windows.zip"
-    ```
-
-    Replace:
-
-    - `<VERSION>` with the version number from the previous step
-    - `<LICENSE_ID>` with your Progress Chef License ID
-
-    {{< /accordion-item >}}
-
-    {{< /accordion-list >}}
-
-1. Extract the migration tool.
-
-    ```powershell
-    mkdir C:\migrate-tool
-    move "migration-tools-<VERSION>-windows.zip" "C:\migrate-tool\"
-    cd C:\migrate-tool
-    Expand-Archive -Path "migration-tools-<VERSION>-windows.zip" -DestinationPath "."
-    ```
-
-1. Optional: Verify that the migration tool works.
-
-    ```powershell
-    .\migrate-ice --help
-    ```
-
-    The migration tool returns available commands and usage guidelines.
-
-1. Install Chef Infra Client using [`migrate-ice apply`](reference):
-
-    You can install Chef Infra Client using specifying a download URL or an Infra Client version number.
-
-    {{< accordion-list id="migrate-ice-download-windows" data-allow-all-closed="true" >}}
-    {{< accordion-item accordion-title-link="migrate-ice-download-url-windows" accordion-title="Specify download URL" >}}
-
-    ```powershell
-    .\migrate-ice apply online --fresh-install --download-url "<CHEF_TAR_DOWNLOAD_URL>"
-    ```
-
-    Replace `<CHEF_TAR_DOWNLOAD_URL>` with the Chef Infra Client package download URL.
-
-    {{< /accordion-item >}}
-    {{< accordion-item accordion-title-link="migrate-ice-download-version-number-windows" accordion-title="Specify version number" >}}
-
-    ```powershell
-    .\migrate-ice apply online --fresh-install --chef-version <VERSION> --license-key "<LICENSE_KEY>"
-    ```
-
-    Replace:
-
-    - `<VERSION>` with the Chef Infra Client version number (for example, `19.1.150`)
-    - `<LICENSE_KEY>` with your Progress Chef License key
-
-    {{< /accordion-item >}}
-    {{< /accordion-list >}}
-
-1. Verify the Chef Infra Client installation.
-
-    ```powershell
-    chef-client --version
-    ```
-
-## Next step
-
-- [Add a Chef license](/license)
+If the tool detects an existing Chef Infra Client, `--fresh-install` exits without installing.
+Avoid exposing license keys in shell history or shared logs.
 
 ## More information
 
-- [Chef Download API documentation](https://docs.chef.io/download/)
+- [Chef Download API documentation](/download/)
+- [Chef license configuration](/license/)
