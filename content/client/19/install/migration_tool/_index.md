@@ -28,6 +28,7 @@ See the [Chef Infra Client supported platforms](/platforms/#chef-infra-client-su
 To install or upgrade Chef Infra Client, see these guides:
 
 - [Online install](install)
+- [Air-gapped install](install_airgap)
 - [Online upgrade](upgrade_online)
 - [Air-gapped upgrade](upgrade_airgap)
 - [`migrate-ice` CLI reference](reference)
