@@ -9,7 +9,7 @@ weight = 20
 +++
 
 Use the migration tool to upgrade an Omnibus-based or Habitat-based Chef Infra Client installation.
-For a system without an existing installation, follow the [online install guide](../install/).
+For a system without an existing installation, follow the [online install guide](/client/19/install/migration_tool/install/).
 
 ## Prerequisites
 
@@ -24,9 +24,9 @@ For a system without an existing installation, follow the [online install guide]
 
 To upgrade an existing installation:
 
-1. [Download and extract the migration tool](../install/#download-the-migration-tool) for the target platform.
+1. [Download and extract the migration tool](/client/19/install/migration_tool/install/#download-the-migration-tool) for the target platform.
 
-1. Review the [migration-tool behavior and flags](../reference/).
+1. Review the [migration-tool behavior and flags](/client/19/install/migration_tool/reference/).
    By default, supported versions remove the Omnibus installation and older complete Habitat-based Chef Infra Client releases after installing the target.
    Use `--preserve-omnibus` or `--skip-old-release-removal` if you need to keep them.
    Before removing Omnibus, the tool waits for running Chef Infra Client processes to finish and stops if they don't finish within five minutes.
@@ -57,5 +57,5 @@ Avoid exposing license keys in shell history or shared logs.
 
 ## More information
 
-- [Migration tool CLI reference](../reference/)
+- [Migration tool CLI reference](/client/19/install/migration_tool/reference/)
 - [Chef license configuration](/license/)
