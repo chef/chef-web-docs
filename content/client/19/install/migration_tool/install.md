@@ -9,7 +9,7 @@ weight = 20
 +++
 
 Use the migration tool to install Chef Infra Client on a system without an existing Chef Infra Client installation.
-For an existing installation, follow the [online upgrade guide](../upgrade_online/).
+For an existing installation, follow the [online upgrade guide](/client/19/install/migration_tool/upgrade_online/).
 
 ## Prerequisites
 
@@ -78,7 +78,7 @@ To install a specific Chef Infra Client version:
    Replace `<CLIENT_VERSION>` with a three-part Chef Infra Client 19 version and `<LICENSE_KEY>` with your license key.
    The tool verifies a version download against the download metadata's SHA-256 checksum in supported versions.
    Alternatively, specify `--download-url "<CHEF_TAR_URL>"` and, on supported versions, `--sha256 <CHECKSUM>`.
-   See the [CLI reference](../reference/) for options and version-specific behavior.
+   See the [CLI reference](/client/19/install/migration_tool/reference/) for options and version-specific behavior.
 
 1. Verify the installation in a new shell:
 
