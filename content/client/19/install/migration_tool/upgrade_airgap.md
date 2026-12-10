@@ -60,7 +60,7 @@ To prepare the target:
 
 To upgrade the target:
 
-1. Review the [migration-tool behavior and flags](../reference/).
+1. Review the [migration-tool behavior and flags](/client/19/install/migration_tool/reference/).
    By default, supported versions remove the Omnibus installation and older complete Habitat-based Chef Infra Client releases after installing the target.
    Use `--preserve-omnibus` or `--skip-old-release-removal` if you need to keep them.
    Before removing Omnibus, the tool waits for running Chef Infra Client processes to finish and stops if they don't finish within five minutes.
@@ -89,5 +89,5 @@ To upgrade the target:
 
 ## More information
 
-- [Migration tool CLI reference](../reference/)
+- [Migration tool CLI reference](/client/19/install/migration_tool/reference/)
 - [Chef license configuration](/license/)
