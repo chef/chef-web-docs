@@ -11,9 +11,9 @@ weight = 10
 
 <!-- cspell:ignore BINLINKING -->
 
-The Chef Infra Client native installers provide packages for Windows, macOS, and Debian and RPM-based Linux distributions.
+The Chef Infra Client native installers provide packages for Windows, macOS, Debian, and RPM-based Linux distributions.
 Package availability and installer behavior depend on the release.
-The behavior and settings described below apply to packages built with the corresponding installer and migration-tool changes; older packages may behave differently.
+The behavior and settings described in this topic apply to packages built with the corresponding installer and migration-tool changes; older packages may behave differently.
 
 The package includes the Habitat-based Chef Infra Client bundle and `migrate-ice`.
 The post-install step runs the migration tool against the bundled archive, so the target doesn't need internet access to download Chef Infra Client during installation.
