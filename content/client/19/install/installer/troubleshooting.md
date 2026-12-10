@@ -8,7 +8,7 @@ parent = "install/installer"
 weight = 200
 +++
 
-The recovery behavior below applies to packages built with the corresponding installer and migration-tool changes.
+The recovery behavior in this topic applies to packages built with the corresponding installer and migration-tool changes.
 Older packages may require different recovery steps.
 
 ## Conflicts with Omnibus Chef Workstation or ChefDK
