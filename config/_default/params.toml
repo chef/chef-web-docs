@@ -47,7 +47,8 @@ sitemaps = [
   "https://docs.chef.io/inspec/resource_packs/sitemap.xml",
   "https://docs.chef.io/habitat/1.6/sitemap.xml",
   "https://docs.chef.io/habitat/2.0/sitemap.xml",
-  "https://docs.chef.io/habitat/2.1/sitemap.xml"
+  "https://docs.chef.io/habitat/2.1/sitemap.xml",
+  "https://docs.chef.io/habitat/2.2/sitemap.xml"
 ]
 
 [chef-web-docs]
@@ -87,7 +88,7 @@ default_search_product_keys = [
   "automate",
   "desktop",
   "habitat",
-  "chef-habitat-2.1",
+  "chef-habitat-2.2",
   "client-19",
   "server",
   "inspec",
@@ -152,6 +153,10 @@ product_key = "desktop"
 [search.products.habitat]
 name = "Habitat"
 product_key = "habitat"
+
+[[search.products.habitat.versions]]
+name = "2.2"
+product_version_key = "chef-habitat-2.2"
 
 [[search.products.habitat.versions]]
 name = "2.1"
