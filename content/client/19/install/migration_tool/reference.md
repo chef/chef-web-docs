@@ -55,7 +55,7 @@ Boolean flags default to `false` unless stated otherwise.
 
 `--download-url <URL>`
 : Online only. Download the Chef Infra Client tar bundle from the specified URL.
-  Can't be combined with `--chef-version`.
+  This can't be combined with `--chef-version`.
 
 `--fresh-install`
 : Select fresh-install mode.
