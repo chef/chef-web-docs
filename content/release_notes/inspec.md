@@ -439,6 +439,26 @@ We overhauled the `inspec check` and `inspec export` commands to use the parser 
 
 - We no longer support Ruby 2.7 since it became end-of-life (EOL) in March 2023.
 
+## Chef InSpec 5.24.32
+
+Release date: December 22, 2026
+
+### Bug fixes
+
+- Fixed the AST parser to handle dynamic control IDs. ([#8040](https://github.com/inspec/inspec/pull/8040))
+- The `oracledb_session` resource now correctly parses query output from both `sqlcl` and `sqlplus`. Previously, an unsuppressed banner in `sqlcl` output and output that wasn't formatted as CSV in `sqlplus` broke result parsing. ([#8045](https://github.com/inspec/inspec/pull/8045))
+- The `oracledb_session` resource now correctly returns values for every column in multi-column query results. Previously, comma replacement altered CSV delimiters before parsing, and row flattening prevented the resource from representing more than one column, causing `.column(name)` to return `nil`. ([#8042](https://github.com/inspec/inspec/pull/8042))
+- Fixed critical Ruby CVEs in the embedded Ruby 3.1.7 by applying security patches backported by TuxCare, so you don't need to upgrade Ruby. The patches address CVE-2026-110264, CVE-2026-93577, CVE-2026-97229, CVE-2026-132825, GHSA-3p8q-wmhx-vm2w, and GHSA-7x2q-68qv-6p8x.
+
+### Security fixes
+
+- Updated `erb` gem from `2.2.3` to `~> 4.0.4, >= 4.0.4.1`. ([#8047](https://github.com/inspec/inspec/pull/8047))
+- Updated `zlib` gem from `2.1.1` to `>= 3.2.3`. ([#8051](https://github.com/inspec/inspec/pull/8051))
+- Updated `addressable` gem from `2.9.0` to `2.10.0`. ([#8056](https://github.com/inspec/inspec/pull/8056))
+- Updated `uri` gem from `0.12.4` to `>= 0.12.5, <= 1.1.2`.  ([#8055](https://github.com/inspec/inspec/pull/8055))
+- Updated `ffi` gem from `>= 1.15.5, < 1.17.0` to `>= 1.17.0, < 1.18.0`. ([#8036](https://github.com/inspec/inspec/pull/8036))
+- Updated `rubyzip` gem from `>= 1.2.2, < 4.0` to `>= 3.4.0, < 4.0`. ([#8037](https://github.com/inspec/inspec/pull/8037))
+
 ## Chef InSpec 5.24.24
 
 Release date: June 25, 2026
