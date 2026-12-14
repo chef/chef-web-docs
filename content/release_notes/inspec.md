@@ -449,6 +449,8 @@ Release date: December 22, 2026
 - The `oracledb_session` resource now correctly parses query output from both `sqlcl` and `sqlplus`. Previously, an unsuppressed banner in `sqlcl` output and output that wasn't formatted as CSV in `sqlplus` broke result parsing. ([#8045](https://github.com/inspec/inspec/pull/8045))
 - The `oracledb_session` resource now correctly returns values for every column in multi-column query results. Previously, comma replacement altered CSV delimiters before parsing, and row flattening prevented the resource from representing more than one column, causing `.column(name)` to return `nil`. ([#8042](https://github.com/inspec/inspec/pull/8042))
 - Fixed critical Ruby CVEs in the embedded Ruby 3.1.7 by applying security patches backported by TuxCare, so you don't need to upgrade Ruby. The patches address CVE-2026-110264, CVE-2026-93577, CVE-2026-97229, CVE-2026-132825, GHSA-3p8q-wmhx-vm2w, and GHSA-7x2q-68qv-6p8x.
+- The `postgres_session` resource now populates `exit_status` on query results. Previously, `exit_status` wasn't set on the result of a `postgres_session` query, so controls that check the query's exit status couldn't rely on it. ([#8064](https://github.com/inspec/inspec/pull/8064))
+- The URL fetcher now accepts hyphens in GitHub branch names. Previously, the fetcher rejected GitHub URLs for branches with hyphens, such as `my-feature-branch`, so you couldn't run or fetch a profile from those branches. ([#8063](https://github.com/inspec/inspec/pull/8063))
 
 ### Security fixes
 
