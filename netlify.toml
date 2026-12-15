@@ -164,8 +164,13 @@
   status = 200
 
 [[redirects]]
+  from = "/habitat/2.2/*"
+  to = "https://release-2-2--chef-habitat-docs.netlify.app/habitat/2.2/:splat"
+  status = 200
+
+[[redirects]]
   from = "/habitat/latest/*"
-  to = "/habitat/2.1/:splat"
+  to = "/habitat/2.2/:splat"
   status = 301
 
 ####
