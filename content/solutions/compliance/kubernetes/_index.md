@@ -1,6 +1,6 @@
 +++
-title = "The Chef way of Kubernetes compliance"
-description = "Assess a Kubernetes cluster with Chef InSpec: write controls for namespaces, network policies, and workload settings, run them against a live cluster, and handle findings and exceptions."
+title = "The Chef Way of Kubernetes compliance"
+description = "Audit Kubernetes namespaces for missing network policies and check pod image digests with Chef InSpec. Read the findings, fix the configuration, and verify the changes."
 draft = false
 gh_repo = "chef-web-docs"
 
@@ -11,414 +11,213 @@ gh_repo = "chef-web-docs"
   weight = 13
 +++
 
-A Kubernetes cluster changes constantly.
-Teams create namespaces, deploy workloads, and adjust network and access rules, often through several pipelines at once.
-Checking those settings by hand gives you an answer that's out of date by the next deployment, and it doesn't give an auditor evidence they can compare from one assessment to the next.
+A pod can start in a new namespace before anyone adds a network policy.
+It can also start with an image such as `nginx:latest`: the next time Kubernetes pulls that tag, it might get a different build.
+Neither condition prevents a deployment. How do you find them before signing off on the namespace?
 
-[Chef InSpec](/inspec/latest/) treats the cluster the way it treats a server: as a target you write controls against.
-The [Kubernetes resource pack](/inspec/resource_packs/k8s/) provides resources for namespaces, pods, containers, network policies, and access roles.
-You write controls that state your requirements, run them against the cluster through the Kubernetes API, and keep the results.
-The same profile runs again on a schedule, so a requirement that stops being met shows up as a failing control, not as a surprise at the next audit.
-
-## Who should read this
-
-**If you're accountable for the outcome**, such as a compliance, risk, or platform owner, read this section and [What Chef covers for Kubernetes](#what-chef-covers-for-kubernetes).
-You'll learn what [Chef Compliance](/solutions/compliance/) gives you for Kubernetes, what it doesn't, and what evidence you can hand to an auditor.
-
-**If you run the cluster or write the checks**, work through the steps that follow.
-You build and run a small profile against a live cluster, read the results, and record an exception.
-If you haven't used Chef InSpec before, you don't need to read anything else first, but [The Chef way of SSH compliance](/solutions/compliance/ssh_baseline/) explains the profile, run, and results mechanics in more detail.
-
-### What you get
-
-- **A repeatable check.** Requirements are written as controls in a profile, reviewed like code, and run the same way each time.
-- **Results you can act on.** Every control reports pass, fail, or skip, with the object that failed and the reason.
-- **Evidence.** Results export as JSON, so you can show what was checked, against what, and when.
-- **Recorded exceptions.** A failure you've deliberately accepted becomes a [waiver](/inspec/latest/configure/waivers/) with a justification and an expiration date, instead of an unexplained red result.
-
-### What you don't get
-
-Chef InSpec assesses configuration; it doesn't enforce it.
-It doesn't replace admission control, block a deployment, scan container images for vulnerabilities, or monitor a cluster at runtime.
-A passing assessment describes the cluster at the moment it ran and says nothing about the time between runs.
-
-## What Chef covers for Kubernetes
-
-Chef's coverage for Kubernetes comes from two sources.
-Which one you start with depends on whether you need to meet a published benchmark or write requirements of your own.
-
-| You need to | Use | Status |
-| --- | --- | --- |
-| Check your own cluster requirements, such as required network policies or workload settings | The [Kubernetes resource pack](/inspec/resource_packs/k8s/) with Chef InSpec | Available. You write the controls. |
-| Correct configuration to the [CIS Kubernetes Benchmark](https://www.cisecurity.org/cis-benchmarks) | Chef remediation content, part of [Chef Premium Content](/premium_content/) | Available for CIS Kubernetes v1.5.0, v1.6.1, and v1.12.0. Remediation only. |
-| Run a prebuilt audit of the CIS Kubernetes Benchmark | Chef audit content | CIS Kubernetes v1.12.0 is listed in the Chef Compliance Audit Profiles release notes. Confirm current availability and version coverage in the [coverage table](/premium_content/containers_kubernetes/) before you plan an assessment. |
-
-{{< note >}}
-
-A resource pack isn't a benchmark.
-It provides the resources you write controls with and doesn't assess anything on its own.
-Audit and remediation content are tracked separately, so check the [coverage table](/premium_content/containers_kubernetes/) before you plan around a specific benchmark version.
-Remediation content is part of Chef Premium Content, available to enterprise users.
-
-{{< /note >}}
-
-## What you'll build
-
-A Chef InSpec profile with three controls that check:
-
-- The namespaces you expect exist.
-- Each application namespace has at least one network policy.
-- One container uses a pinned image tag, not `latest`.
-
-This isn't a published benchmark or a complete cluster assessment.
-Replace the namespace and workload names with your own, and extend the profile using the resources listed in [Extend the profile](#extend-the-profile).
+Use Chef InSpec to read the Kubernetes API and test the configuration against your requirements.
+The profile below checks that an application namespace exists, that it contains at least one NetworkPolicy, and that a named container specifies an image digest.
+The [Kubernetes resource pack](/inspec/resource_packs/k8s/) provides the resources that read those objects. You supply the controls that decide what passes.
+This is a custom assessment, not a CIS benchmark, an admission policy, or a change to the cluster.
 
 ## Before you begin
 
-You need:
-
-- Chef InSpec 5.22.0 or later, which includes the Kubernetes target plugin, and any required license configuration.
-  See the [installation steps](/inspec/latest/install/).
-- Network access from the machine that runs Chef InSpec to the cluster's API server.
-- A `kubectl`-style configuration at `~/.kube/config`, or a path in the `KUBECONFIG` environment variable, for the cluster you want to assess.
-- A test cluster or namespace you can read.
-  Assess a non-production cluster first so you know what the expected results are.
-- A read-only identity for the assessment.
-  The profile only reads objects, so grant it `get` and `list` permission on the resources you check and nothing more.
-  Use the identity your organization approves for audit access, and don't run assessments with a cluster-admin credential.
-
-To confirm the configuration points at the cluster you intend, run:
+You need [Chef InSpec](/inspec/latest/install/), `kubectl`, and a kubeconfig for a cluster whose API server you can reach.
+Chef InSpec started shipping the `train-kubernetes` transport for the `k8s://` target in [version 5.22.3](/release_notes/inspec/#chef-inspec-5223).
+The commands and assessment results below were tested with Chef InSpec **5.24.24** against a local Kubernetes **v1.37.0** cluster created with kind.
+Set `KUBECONFIG` to one file, or use the default `~/.kube/config`. Confirm the current context before running either tool:
 
 ```shell
 kubectl config current-context
-kubectl get namespaces
+inspec version
 ```
 
-If you assess more than one cluster, check the context before every run.
-A control that passes against the wrong cluster is a false result.
+Use a **disposable cluster** for the setup, fixes, and cleanup below. Those steps change Kubernetes objects; the assessment only reads them.
+To audit an existing cluster, skip the setup and fixes, and supply your own object names when you run the profile.
+For profile basics, see [SSH compliance](/solutions/compliance/ssh_baseline/). For how resource packs differ from prebuilt content, see [Custom compliance checks](/solutions/compliance/custom_compliance_checks/).
 
-{{< warning >}}
+## Set up a namespace with two findings
 
-If the credential can't read a resource, a check can look like a missing object.
-Don't report a cluster as compliant, or a requirement as violated, until you've confirmed the assessment identity has permission to read what the control inspects.
-
-{{< /warning >}}
-
-## Create the profile
-
-To create a profile that uses the Kubernetes resource pack, follow these steps:
-
-1. Generate the profile:
-
-   ```shell
-   inspec init profile k8s-compliance-profile
-   ```
-
-1. Replace `k8s-compliance-profile/inspec.yml` with:
-
-   ```yaml
-   name: k8s-compliance-profile
-   title: Kubernetes cluster baseline
-   maintainer: Example Organization
-   copyright: Example Organization
-   copyright_email: compliance@example.com
-   license: Apache-2.0
-   summary: Check namespaces, network policies, and workload settings
-   version: 0.1.0
-   supports:
-     platform: k8s
-   depends:
-     - name: inspec-k8s
-       url: https://github.com/inspec/inspec-k8s/archive/main.tar.gz
-   inputs:
-     - name: namespaces
-       description: Application namespaces that must exist and have a network policy
-       type: Array
-       required: true
-     - name: workload_namespace
-       description: Namespace of the workload to check
-       type: String
-       required: true
-     - name: workload_pod
-       description: Name of the pod to check
-       type: String
-       required: true
-     - name: workload_container
-       description: Name of the container in that pod to check
-       type: String
-       required: true
-   ```
-
-   `supports: platform: k8s` tells Chef InSpec that the target is a Kubernetes cluster, not a host.
-   The dependency points at the `main` branch for brevity.
-   For scheduled production runs, pin a reviewed revision rather than a moving branch.
-   For dependency options, see [profile dependencies](/inspec/latest/profiles/depends/).
-
-1. Remove the generated example control:
-
-   ```shell
-   rm k8s-compliance-profile/controls/example.rb
-   ```
-
-1. Create `k8s-compliance-profile/controls/cluster_baseline.rb`:
-
-   ```ruby
-   namespaces = input('namespaces')
-
-   control 'k8s-namespaces-exist' do
-     impact 0.5
-     title 'Application namespaces exist'
-     desc 'Workloads must run in the namespaces the organization has defined.'
-
-     describe k8s_namespaces do
-       it { should exist }
-       namespaces.each do |ns|
-         its('names') { should include ns }
-       end
-     end
-   end
-
-   namespaces.each do |ns|
-     control "k8s-network-policy-#{ns}" do
-       impact 0.7
-       title "Namespace #{ns} has a network policy"
-       desc 'Pods in a namespace with no network policy accept traffic from any source.'
-
-       describe k8s_network_policies(namespace: ns) do
-         it { should exist }
-       end
-     end
-   end
-
-   control 'k8s-workload-pinned-image' do
-     impact 0.5
-     title 'Workload image uses a pinned tag'
-     desc 'The latest tag changes without notice, so the running image cannot be traced to a reviewed build.'
-
-     describe k8s_container(namespace: input('workload_namespace'),
-                            pod_name: input('workload_pod'),
-                            name: input('workload_container')) do
-       it { should exist }
-       its('image') { should match(%r{(?:\A|/)[^/:@]+:(?!latest\z)[^/:@]+\z|@sha256:[0-9a-f]{64}\z}) }
-     end
-   end
-   ```
-
-   The first two controls use properties of [`k8s_namespaces`](/inspec/resource_packs/k8s/k8s_namespaces/) and [`k8s_network_policies`](/inspec/resource_packs/k8s/k8s_network_policies/).
-   The third uses the `image` property of [`k8s_container`](/inspec/resource_packs/k8s/k8s_container/).
-   Its pattern accepts an image with an explicit tag other than `latest`, or an image digest.
-   It rejects `nginx:latest`, and it also rejects an image with no tag, such as `nginx`, which Kubernetes treats as `latest`.
-   The same resource also exposes `securityContext`, `resource`, and probe settings, which you can use to extend the check.
-   Keep control IDs stable so you can compare results over time and apply waivers.
-   Choose impact values that match your organization's risk model.
-
-1. Create `k8s-compliance-profile/inputs.yml`:
-
-   ```yaml
-   namespaces:
-     - payments
-     - orders
-   workload_namespace: payments
-   workload_pod: <pod-name>
-   workload_container: <container-name>
-   ```
-
-   Replace the values with namespaces, a pod, and a container from your test cluster.
-   Keep credentials out of this file.
-   Use separate input files for clusters or environments with different requirements.
-   See [inputs](/inspec/latest/profiles/inputs/).
-
-## Validate and run the assessment
-
-To check the profile and run it against the cluster, follow these steps:
-
-1. Download the resource pack dependency into the profile, then validate the profile structure and control syntax:
-
-   ```shell
-   inspec vendor k8s-compliance-profile
-   inspec check k8s-compliance-profile
-   ```
-
-   A profile that depends on a URL must be vendored before `inspec check` reports it as valid.
-   Validation doesn't confirm cluster access or that the controls produce correct results.
-
-1. Run the profile with the cluster as the target:
-
-   ```shell
-   mkdir -p results
-   inspec exec k8s-compliance-profile -t k8s:// \
-     --input-file k8s-compliance-profile/inputs.yml \
-     --reporter cli json:results/k8s-compliance.json
-   ```
-
-   The target is the cluster, not a machine, so there's nothing to connect to over SSH.
-   Chef InSpec uses your `KUBECONFIG` or `~/.kube/config` to find the cluster, and the CLI reporter prints results while the JSON reporter writes the same assessment to a file.
-   Use a unique results path for each cluster and run so later assessments don't overwrite earlier evidence.
-
-1. Review the results:
-
-   | Outcome | Interpretation |
-   | --- | --- |
-   | Passed | The collected values met the check |
-   | Failed | A check wasn't met. Confirm the assessment identity can read the object before you conclude the cluster violates the requirement. |
-   | Skipped | The check wasn't evaluated. A skip isn't evidence of compliance. |
-   | Waived | An approved exception changes how a failure is handled. It doesn't show the requirement is met. |
-
-   The following output is from a test cluster where the `payments` namespace has a network policy, the `orders` namespace doesn't, and the `web` pod runs `nginx:latest`.
-   Your object names and results differ.
-
-   ```text
-   ✔  k8s-namespaces-exist: Application namespaces exist
-      ✔  k8s_namespaces is expected to exist
-      ✔  k8s_namespaces names is expected to include "payments"
-      ✔  k8s_namespaces names is expected to include "orders"
-   ✔  k8s-network-policy-payments: Namespace payments has a network policy
-      ✔  k8s_network_policies is expected to exist
-   ×  k8s-network-policy-orders: Namespace orders has a network policy
-      ×  k8s_network_policies is expected to exist
-      expected k8s_network_policies to exist
-   ×  k8s-workload-pinned-image: Workload image uses a pinned tag (1 failed)
-      ✔  payments/web is expected to exist
-      ×  payments/web image is expected to match /(?:\A|\/)[^\/:@]+:(?!latest\z)[^\/:@]+\z|@sha256:[0-9a-f]{64}\z/
-      expected "nginx:latest" to match /(?:\A|\/)[^\/:@]+:(?!latest\z)[^\/:@]+\z|@sha256:[0-9a-f]{64}\z/
-
-   Profile Summary: 2 successful controls, 2 control failures, 0 controls skipped
-   Test Summary: 5 successful, 2 failures, 0 skipped
-   ```
-
-   The `inspec-k8s` profile also appears in the output with `No tests executed`.
-   It's the resource pack dependency, which provides resources and no controls.
-For result formats and CLI options, see [reporters](/inspec/latest/configure/reporters/) and the [CLI reference](/inspec/latest/reference/cli/).
-
-If the run can't connect, first confirm that `kubectl get namespaces` works with the same `KUBECONFIG` and context.
-The Kubernetes target comes from the [train-kubernetes](https://github.com/inspec/train-kubernetes) plugin, which is included with Chef InSpec 5.22.0 and later.
-On earlier versions, see the plugin's [installation and troubleshooting notes](https://github.com/inspec/train-kubernetes#installation).
-
-## Fix a finding and reassess
-
-When a control fails, correct the cluster through the process your team already uses, not by editing the profile.
-For the failed network-policy control, that means adding a policy to the namespace through your normal deployment pipeline.
-
-Then run the same profile again with the same inputs and keep both results:
+On the test cluster, create a **new** namespace and a pod whose single container is named `web`.
+If the namespace already exists, stop and choose another name; don't reuse a namespace that contains other workloads.
 
 ```shell
-inspec exec k8s-compliance-profile -t k8s:// \
-  --input-file k8s-compliance-profile/inputs.yml \
-  --reporter cli json:results/k8s-compliance-after-fix.json
+kubectl create namespace inspec-audit
 ```
 
-The network policy control that failed before now passes, and the pair of files is your evidence that the gap existed and was closed.
-The pinned image control still fails until the workload is redeployed with a pinned tag, which is also a correct result.
-[Fix the finding and reassess](/solutions/compliance/ssh_baseline/#fix-the-finding-and-reassess) in the SSH compliance page shows the same fix-and-reassess loop on a single control.
+```shell
+kubectl run web --namespace inspec-audit --image=nginx:latest --restart=Never
+kubectl get pod web -n inspec-audit -o jsonpath='{.spec.containers[*].name}{"\n"}'
+kubectl get networkpolicies -n inspec-audit
+```
 
-For requirements covered by the CIS Kubernetes Benchmark, Chef remediation content is delivered as [Chef Infra](/client/latest/) cookbooks.
-Check [Containers / Kubernetes](/premium_content/containers_kubernetes/) for the benchmark versions covered, and test remediation content with [Chef Workstation](/workstation/latest/) before you apply it to production systems.
+The pod spec should list `web`, and the namespace should have no network policies.
+If the cluster automatically adds policies or rejects tag-only images, use a test cluster that permits the example. Don't disable admission controls to reproduce these findings.
 
-## Record an approved exception
+## Define the namespace checks
 
-Use a waiver for a reviewed, time-bound exception rather than changing a control so one namespace passes.
-To waive the network policy check for a namespace you're retiring, follow these steps:
+From an empty working directory, create `cluster-audit/controls/`:
 
-1. Create `k8s-compliance-profile/waivers.yml`:
+```shell
+mkdir -p cluster-audit/controls
+```
 
-   ```yaml
-   k8s-network-policy-orders:
-     run: false
-     justification: >-
-       Exception SEC-2210. The orders namespace is decommissioned by the
-       end of the quarter. Approved by the platform security owner.
-     expiration_date: 2027-03-31
-   ```
+Save the following as `cluster-audit/inspec.yml`. The dependency URL selects one revision of the pack so that a later change to the pack doesn't change the example.
 
-   Replace the control ID, reference, approver, and expiration date with the approved exception, and choose a future date.
+```yaml
+name: cluster-audit
+title: Kubernetes namespace baseline
+summary: Check for a namespace network policy and a digest-pinned container image
+maintainer: Platform engineering
+copyright: Example Organization
+license: Apache-2.0
+version: 0.1.0
+supports:
+  - platform: k8s
+depends:
+  - name: inspec-k8s
+    url: https://github.com/inspec/inspec-k8s/archive/c511b7052ad4597e1a4aa375e609209f132512fe.tar.gz
+inputs:
+  - name: app_namespace
+    type: String
+    required: true
+  - name: pod_name
+    type: String
+    required: true
+  - name: container_name
+    type: String
+    required: true
+```
 
-1. Run the assessment with the waiver:
-
-   ```shell
-   inspec exec k8s-compliance-profile -t k8s:// \
-     --input-file k8s-compliance-profile/inputs.yml \
-     --waiver-file k8s-compliance-profile/waivers.yml \
-     --reporter cli json:results/k8s-compliance-waived.json
-   ```
-
-   `run: false` skips the control.
-   An expired waiver no longer applies, and the check determines the result again.
-
-{{< warning >}}
-
-Chef InSpec applies a waiver by control ID.
-Because this profile creates one network policy control for each namespace, the ID names the namespace.
-Don't reuse a waiver file for a different cluster without checking that its control IDs still describe the exception you approved.
-
-{{< /warning >}}
-
-Report waived controls separately from controls that meet the requirement.
-For supported fields, see [waivers](/inspec/latest/configure/waivers/).
-
-## Run it on a schedule and keep the evidence
-
-A single run is a snapshot.
-To detect drift, run the same profile on a schedule and compare results:
-
-| Change between runs | Interpretation |
-| --- | --- |
-| Passed to failed, same profile and inputs | A new finding or drift |
-| Failed to passed, same profile and inputs | A correction |
-| Failed in consecutive runs | A persistent finding |
-| Changed profile, inputs, or cluster | A scope change that needs separate interpretation |
-| A waiver granted or expired | An exception change |
-
-With each run, store the Chef InSpec version, the profile version and the revision of the resource pack, the inputs, the cluster you targeted, and the time of the run, along with the JSON results.
-The JSON report records the profile and its results, so keep the other items with it.
-Keep failed runs as well as passing ones, and keep credentials out of the stored evidence.
-
-Run the profile on a schedule from your pipeline or another approved scheduler, using a read-only kubeconfig stored in your secret store.
-[Chef Automate](/automate/) scan jobs don't currently list a Kubernetes cluster among the [targets they scan](/automate/scan_jobs/), so the examples here run Chef InSpec directly.
-If you need cluster results in Chef Automate [compliance reporting](/automate/reports/), confirm the integration with Chef support before you design around it.
-
-## Extend the profile
-
-The Kubernetes resource pack includes resources for the following objects.
-Each has a singular and a plural form, such as `k8s_pod` and `k8s_pods`.
-
-| Area | Resources |
-| --- | --- |
-| Workloads | `k8s_pod`, `k8s_container`, `k8s_deployment`, `k8s_daemon_set`, `k8s_job`, `k8s_cronjob` |
-| Namespaces and network policies | `k8s_namespace`, `k8s_network_policy` |
-| Access | `k8s_rbac_cluster_role` |
-| Configuration and nodes | `k8s_config_map`, `k8s_node`, `k8s_exec_file` |
-| Anything else | `k8sobject`, `k8sobjects`, `k8s_api_resources` |
-
-Use `k8sobject` or `k8sobjects` for resource types the pack doesn't have a dedicated resource for.
-Use `k8s_exec_file` to check file permissions and ownership inside a running Linux container.
-
-To assert a container's `securityContext`, use the plural resource and filter on the key.
-The keys are symbols, as in the [`k8s_containers` examples](/inspec/resource_packs/k8s/k8s_containers/):
+Save the controls as `cluster-audit/controls/namespace.rb`:
 
 ```ruby
-describe k8s_containers(namespace: 'payments').where { securityContext && securityContext[:privileged] == true } do
-  it { should_not exist }
+require 'active_support/core_ext/object/blank'
+
+app_namespace = input('app_namespace')
+pod_name = input('pod_name')
+container_name = input('container_name')
+
+control 'k8s-namespaces-exist' do
+  title "Namespace #{app_namespace} exists"
+  desc 'Distinguish a missing namespace from a namespace with no policies.'
+  describe k8s_namespace(name: app_namespace) do
+    it { should exist }
+  end
+end
+
+control "k8s-network-policy-#{app_namespace}" do
+  title "Namespace #{app_namespace} has a network policy"
+  desc 'Every application namespace must declare at least one network policy.'
+  describe k8s_network_policies(namespace: app_namespace) do
+    its('table.length') { should be >= 1 }
+  end
+end
+
+control 'k8s-container-image-digest' do
+  title "#{app_namespace}/#{pod_name}: #{container_name} specifies an image digest"
+  desc 'Redeploying the same image reference must select the same build.'
+  container = k8s_container(namespace: app_namespace, pod_name: pod_name, name: container_name)
+  describe container.image do
+    it { should match(/@sha256:[0-9a-f]{64}\z/) }
+  end
 end
 ```
 
-Good next controls include requiring resource limits on workloads, restricting which cluster roles grant broad permissions, and checking node settings.
-For the resource reference, see the [Kubernetes resource pack](/inspec/resource_packs/k8s/).
-To learn how the pack plugs into a profile in general, and how other resource packs work, see [The Chef way of custom compliance checks](/solutions/compliance/custom_compliance_checks/).
+The [network policies resource](/inspec/resource_packs/k8s/k8s_network_policies/) checks for **any** policy in the namespace.
+The `require` line loads the helper this revision of the pack uses to handle an empty list. A count of zero is a finding, not a skipped check.
+A pass doesn't mean a policy selects this pod, blocks a particular connection, or that the cluster's network plugin enforces it.
+The [container resource](/inspec/resource_packs/k8s/k8s_container/) reads the image **requested in the pod spec**, not the image ID reported by the runtime.
+Even a version tag fails this requirement: a tag can move, but a digest identifies specific content.
 
-Before you expand from one cluster to a fleet of them:
+## Assess the cluster
 
-- Give every cluster an owner and an environment tier.
-- Keep policy values in inputs and stable requirements in controls.
-- Select cluster-specific waivers explicitly.
-- Report which clusters you assessed, which you couldn't reach, and which you excluded, so a coverage figure always has a denominator.
+Use the assessment identity and the same cluster context for `kubectl` and Chef InSpec.
+Check that this identity can read each object. If a command returns `no`, resolve access before interpreting a missing object as a finding.
 
-## Related documentation
+```shell
+kubectl auth can-i get namespace/inspec-audit
+kubectl auth can-i list networkpolicies.networking.k8s.io -n inspec-audit
+kubectl auth can-i get pod/web -n inspec-audit
+```
 
-- [Kubernetes resource pack](/inspec/resource_packs/k8s/)
-- [Containers / Kubernetes coverage](/premium_content/containers_kubernetes/)
-- [The Chef way of custom compliance checks](/solutions/compliance/custom_compliance_checks/)
-- [The Chef way of SSH compliance](/solutions/compliance/ssh_baseline/)
-- [The Chef way of database compliance](/solutions/compliance/databases/)
-- [Profiles](/inspec/latest/profiles/)
-- [Compliance reporting](/automate/reports/)
-- [Compliance overview](/solutions/compliance/)
+Download the pack, then run the profile against the API. Substitute your namespace, pod, and container for the three inputs when you assess your own workload.
+The JSON reporter keeps the first result for comparison.
+
+```shell
+inspec vendor cluster-audit
+inspec exec cluster-audit -t k8s:// --input app_namespace=inspec-audit pod_name=web container_name=web \
+  --reporter cli json:before.json
+```
+
+The first run produced the following output (excerpts):
+
+```console
+  ✔  k8s-namespaces-exist: Namespace inspec-audit exists
+    ✔  inspec-audit is expected to exist
+  ×  k8s-network-policy-inspec-audit: Namespace inspec-audit has a network policy
+    ×  k8s_network_policies table.length is expected to be >= 1
+    expected: >= 1
+       got:    0
+  ×  k8s-container-image-digest: inspec-audit/web: web specifies an image digest
+    ×  nginx:latest is expected to match /@sha256:[0-9a-f]{64}\z/
+    expected "nginx:latest" to match /@sha256:[0-9a-f]{64}\z/
+```
+
+```console
+Profile:   InSpec Profile (inspec-k8s)
+Version:   0.1.3
+Target:    kubernetes://chef-docs-4797-audit-control-plane:6443
+Target ID: f2215bf6-521c-5c9b-9bbf-d5f7f45fcdf3
+
+    No tests executed.
+
+Profile Summary: 1 successful control, 2 control failures, 0 controls skipped
+Test Summary: 1 successful, 2 failures, 0 skipped
+```
+
+The namespace exists, so `got: 0` means the request returned no policies there. The image check found the `web` container but read a tag where the requirement calls for a digest.
+`No tests executed.` belongs to **inspec-k8s**, the dependency that supplies resource definitions. The three controls belong to **cluster-audit** and ran against the cluster.
+
+## Fix the findings and reassess
+
+In **the example namespace only**, apply a default-deny ingress policy. It selects all pods in the namespace and allows no incoming connections of its own.
+In a live namespace, first identify the traffic the application needs and review the selectors and allow rules with its owner.
+
+```shell
+kubectl apply -f - <<'YAML'
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: inspec-audit
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+YAML
+```
+
+Update the example pod to request an image by digest. For a pod managed by a Deployment, change the Deployment's pod template in your deployment source instead; the controller can replace an individually edited pod.
+
+```shell
+kubectl set image pod/web -n inspec-audit web=nginx@sha256:b34848eff6db786b6b1282d3a9c3fd0b5563dfb6d261df4923378b419e0d24f0
+inspec exec cluster-audit -t k8s:// --input app_namespace=inspec-audit pod_name=web container_name=web \
+  --reporter cli json:after.json
+```
+
+After the policy change alone, the network policy control passed and the image control still failed. After both changes, the same profile reported:
+
+```console
+Profile Summary: 3 successful controls, 0 control failures, 0 controls skipped
+Test Summary: 3 successful, 0 failures, 0 skipped
+```
+
+Keep both reports. A passing reassessment shows that the named objects meet these requirements at the time of the second run, not that every namespace or workload in the cluster complies.
+For an approved exception, use the [SSH guide's waiver example](/solutions/compliance/ssh_baseline/#waive-an-exception-youve-accepted).
+The network policy control ID includes the namespace, but not the cluster: don't reuse a waiver for a namespace of the same name elsewhere without checking its scope.
+
+When you're finished with the disposable namespace, delete it and the test objects it contains:
+
+```shell
+kubectl delete namespace inspec-audit
+```
