@@ -75,15 +75,13 @@ Chef InSpec connects to the Google Cloud APIs and reads what it needs.
 
 ### APIs and roles each resource requires
 
-The GCP resource pack reference lists the API each resource depends on.
+Enable the APIs shown in this table before you run the profile.
 If an API is turned off, the resource returns an `Access Not Configured` error instead of data.
 
-| Resource | API documented for it |
+| Resources | API to enable |
 | --- | --- |
-| [`google_storage_buckets`](/inspec/resource_packs/gcp/google_storage_buckets/) | Cloud Storage |
-| [`google_storage_bucket_iam_policy`](/inspec/resource_packs/gcp/google_storage_bucket_iam_policy/) | Cloud Storage |
-| [`google_compute_firewalls`](/inspec/resource_packs/gcp/google_compute_firewalls/) | Compute Engine |
-| [`google_compute_firewall`](/inspec/resource_packs/gcp/google_compute_firewall/) | Compute Engine |
+| [`google_storage_buckets`](/inspec/resource_packs/gcp/google_storage_buckets/), [`google_storage_bucket_iam_policy`](/inspec/resource_packs/gcp/google_storage_bucket_iam_policy/) | Cloud Storage |
+| [`google_compute_firewalls`](/inspec/resource_packs/gcp/google_compute_firewalls/), [`google_compute_firewall`](/inspec/resource_packs/gcp/google_compute_firewall/) | Compute Engine |
 | [`google_project_iam_policy`](/inspec/resource_packs/gcp/google_project_iam_policy/) | Cloud Resource Manager |
 
 The service account also needs read access to what the controls inspect.
