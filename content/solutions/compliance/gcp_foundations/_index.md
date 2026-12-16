@@ -67,10 +67,8 @@ Resolve those before you interpret any result as a finding.
 ## Get the GCP resource pack
 
 Checking a host uses Chef InSpec's core resources.
-Checking Google Cloud objects---a bucket, a firewall rule, an IAM policy---needs the [GCP resource pack](/inspec/resource_packs/gcp/), a separately distributed set of resources for Google Cloud.
-
-The GCP pack covers Compute Engine, Cloud Storage, Cloud SQL, GKE, IAM, Cloud KMS, Cloud Logging, Pub/Sub, BigQuery, and Vertex AI.
-See the pack's own documentation for the full resource list with properties and matchers for each one.
+Checking Google Cloud objects---a bucket, a firewall rule, or an IAM policy---requires the GCP resource pack.
+See the [GCP resource pack reference](/inspec/resource_packs/gcp/) for the resources, properties, and matchers it provides.
 
 A resource pack isn't a benchmark and doesn't assess anything on its own.
 It gives you the resources to write controls with; the controls themselves are content you own and maintain.
