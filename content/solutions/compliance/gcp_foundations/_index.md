@@ -72,7 +72,7 @@ See the [GCP resource pack reference](/inspec/resource_packs/gcp/) for the resou
 
 A resource pack isn't a benchmark and doesn't assess anything on its own.
 It gives you the resources to write controls with; the controls themselves are content you own and maintain.
-For Chef's published Google Cloud benchmark content, see [supported compliance standards and platforms](/solutions/compliance/#supported-compliance-standards-and-platforms).
+For guidance on writing and maintaining your own controls, see [The Chef way of custom compliance checks](/solutions/compliance/custom_compliance_checks/).
 
 `inspec init profile --platform gcp` declares the pack as a dependency; the vendoring section fetches it.
 
@@ -227,11 +227,17 @@ control 'gcp-03' do
   desc 'Basic roles grant broad access to every service in the project; service accounts should use narrower roles.'
   tag 'gcp', 'iam'
 
-  google_project_iam_policy(project: gcp_project_id).bindings.each do |binding|
-    next unless %w(roles/owner roles/editor).include?(binding.role)
+  basic_role_bindings = google_project_iam_policy(project: gcp_project_id).bindings.select do |binding|
+    %w(roles/owner roles/editor).include?(binding.role)
+  end
+  service_accounts_with_basic_roles = basic_role_bindings.flat_map(&:members).select do |member|
+    member.start_with?('serviceAccount:')
+  end
 
-    describe binding do
-      its('members') { should_not include a_string_starting_with('serviceAccount:') }
+  describe 'Service accounts with Owner or Editor roles' do
+    it 'are not present' do
+      expect(service_accounts_with_basic_roles).to be_empty,
+        "Found service accounts with Owner or Editor roles: #{service_accounts_with_basic_roles.join(', ')}"
     end
   end
 end
@@ -259,10 +265,22 @@ Each part of a control does a specific job:
 `google_storage_bucket_iam_policy`, `google_project_iam_policy`
 : Return the IAM policy for a bucket or a project as a list of bindings, each with a `role` and the `members` granted that role.
 
+`service_accounts_with_basic_roles`
+: Collects service account members from project bindings with the Owner or Editor role.
+  The `describe` block runs once even when the list is empty, so `gcp-03` always evaluates a test.
+
 `should_not allow_port_protocol('22', 'tcp')`
 : A matcher specific to the GCP pack's `google_compute_firewall` resource---this kind of target-specific matcher is exactly what a resource pack provides that core resources can't.
 
-See the [GCP resource pack documentation](/inspec/resource_packs/gcp/) for the full set of Google Cloud resources, and [the controls reference](/inspec/latest/profiles/controls/) for control syntax.
+The GCP resource pack references document the resources used by these controls:
+
+- `gcp-01`: [`google_storage_buckets`](/inspec/resource_packs/gcp/google_storage_buckets/) and [`google_storage_bucket_iam_policy`](/inspec/resource_packs/gcp/google_storage_bucket_iam_policy/).
+- `gcp-02`: [`google_compute_firewalls`](/inspec/resource_packs/gcp/google_compute_firewalls/) documents the `firewall_direction` filter; [`google_compute_firewall`](/inspec/resource_packs/gcp/google_compute_firewall/) documents `source_ranges` and `allow_port_protocol`.
+- `gcp-03`: [`google_project_iam_policy`](/inspec/resource_packs/gcp/google_project_iam_policy/) documents `bindings` and `members`.
+- `gcp-04`: [`google_storage_bucket`](/inspec/resource_packs/gcp/google_storage_bucket/) documents `versioning.enabled`.
+- `gcp-05`: [`google_compute_firewall`](/inspec/resource_packs/gcp/google_compute_firewall/) documents `log_config_enabled?`.
+
+For control syntax, see [the Chef InSpec controls reference](/inspec/latest/profiles/controls/).
 
 Two details decide how much these controls actually cover:
 
@@ -306,12 +324,19 @@ Resolve that before reading anything into a result.
 
 ## Read the results
 
-A run against a project with a public bucket and an open firewall rule looks like this:
+{{< note >}}
+
+**What was run, and where.**
+No profile run was performed against a live GCP project for this guide.
+The `inspec exec` output examples are illustrative; they don't represent results from a specific GCP project or Chef InSpec version.
+
+{{< /note >}}
+
+An illustrative result for a project with a public bucket and an open firewall rule looks like this:
 
 ```text
 Profile:   Google Cloud project security baseline (gcp-baseline)
 Version:   0.1.0
-Target:    gcp://inspec-audit@<PROJECT_ID>.iam.gserviceaccount.com
 
   ×  gcp-01: Cloud Storage buckets must not be publicly accessible
      ×  members is expected not to include "allUsers"
@@ -323,7 +348,13 @@ Target:    gcp://inspec-audit@<PROJECT_ID>.iam.gserviceaccount.com
 
 
 Profile Summary: 1 successful control, 2 control failures, 0 controls skipped
-Test Summary: 3 successful, 2 failures, 0 skipped
+```
+
+The `gcp-03` result above passes because no service account has either role.
+If the profile finds one or more matching service accounts, the control fails and lists those accounts:
+
+```text
+  ×  gcp-03: Service accounts must not hold the Owner or Editor role
 ```
 
 Read it the same way as any Chef InSpec run: `×` is a failure, `✔` is a pass, and each failure names the control, the object checked, and what was expected.
@@ -365,6 +396,8 @@ Remove the `allUsers` binding from the bucket and turn on [public access prevent
 ```shell
 inspec exec gcp-baseline -t gcp:// --input-file gcp-baseline/inputs.yml
 ```
+
+An illustrative result after the change might look like this:
 
 ```text
   ✔  gcp-01: Cloud Storage buckets must not be publicly accessible
@@ -452,7 +485,6 @@ control 'gcp-05' do
 end
 ```
 
-`versioning.enabled` and `log_config_enabled?` are documented in the [`google_storage_bucket`](/inspec/resource_packs/gcp/google_storage_bucket/) and [`google_compute_firewall`](/inspec/resource_packs/gcp/google_compute_firewall/) references.
 A bucket that has never had versioning configured doesn't return `versioning.enabled`, so it fails `gcp-04` the same way as a bucket with versioning turned off.
 
 Re-run `inspec check` after adding controls.
@@ -487,8 +519,9 @@ Use scan jobs for cloud projects, and the Compliance Phase for the Compute Engin
 
 ## Where to go next
 
-**Start from a published benchmark instead of your own controls.**
-Chef publishes prebuilt audit content built on the CIS Google Cloud Platform Foundations Benchmark---see [supported compliance standards and platforms](/solutions/compliance/#supported-compliance-standards-and-platforms) to check current coverage before writing your own controls for a requirement it may already cover.
+**Write controls for your GCP requirements.**
+Chef doesn't currently publish prebuilt audit content for the CIS Google Cloud Platform Foundations Benchmark.
+The GCP resource pack provides resources for writing your own controls; it doesn't provide benchmark rules.
 
 **Assess the instances as well as the project.**
 This profile checks the project's configuration.
@@ -507,5 +540,4 @@ See [The Chef way of AWS compliance](/solutions/compliance/aws_foundations/), [T
 - [Chef Automate node integrations](/automate/node_integrations/)
 - [Chef Automate scan jobs](/automate/scan_jobs/)
 - [The Chef way of SSH compliance](/solutions/compliance/ssh_baseline/)
-- [Cloud benchmark coverage](/premium_content/cloud/)
 - [Compliance solution overview](/solutions/compliance/)
