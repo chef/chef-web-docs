@@ -107,7 +107,7 @@ weight = 20
   weight = 60
 
     [[overview]]
-    title = "Compliance"
+    title = "Chef Compliance"
     identifier = "overview/solutions/compliance"
     parent = "overview/solutions"
     weight = 10
@@ -561,6 +561,19 @@ identifier = "inspec"
 
 ####
 # End Chef InSpec Menu
+####
+
+####
+# Chef Premium Content Menu
+####
+
+[[premium_content]]
+title = "Chef Premium Content"
+identifier = "premium_content"
+url = "/premium_content/"
+
+####
+# End Chef Premium Content Menu
 ####
 
 ####
