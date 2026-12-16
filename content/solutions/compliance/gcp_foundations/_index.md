@@ -1,6 +1,6 @@
 +++
 title = "The Chef way of GCP compliance"
-description = "Audit a Google Cloud project against a security baseline with Chef InSpec and the GCP resource pack: check Cloud Storage buckets, firewall rules, and IAM bindings."
+description = "Use Chef InSpec to check GCP project settings, including Cloud Storage access, firewall rules, and IAM permissions."
 draft = false
 gh_repo = "chef-web-docs"
 
@@ -11,22 +11,51 @@ gh_repo = "chef-web-docs"
   weight = 8
 +++
 
-A Cloud Storage bucket readable by `allUsers`, a firewall rule that opens SSH to `0.0.0.0/0`, or a service account holding the Owner role can sit in a Google Cloud project for months before anyone notices.
-Nothing in the Google Cloud console tells you these violate your baseline, and checking by hand doesn't scale past a handful of projects.
+A GCP project can contain a publicly accessible Cloud Storage bucket,
+a firewall rule that allows SSH from any address, or a service account with more access than it needs.
+These settings can be hard to track across projects, and a resource can work as configured
+while still violating your organization's security requirements.
 
-The steps below write a Chef InSpec profile with the **GCP resource pack**, run it against a Google Cloud project, and read what comes back.
+In this guide, you'll create a Chef InSpec profile to check a GCP project for these
+conditions. You'll run the checks, review and save the results, and learn how to handle
+findings and schedule recurring assessments.
 
-## What you'll build
+## What Google Cloud compliance covers
 
-A Chef InSpec profile with three controls that assert:
+Compliance can involve different parts of a Google Cloud environment:
+
+- **GCP project settings:** Check resources such as Cloud Storage buckets, firewall rules,
+  and IAM policies through Google Cloud APIs. This guide focuses on these settings.
+- **The guest operating system in a virtual machine:** Check the operating system and software
+  separately, using a host assessment such as
+  [The Chef way of SSH compliance](/solutions/compliance/ssh_baseline/).
+- **Google-managed cloud infrastructure:** Google is responsible for the underlying cloud
+  infrastructure. This InSpec profile doesn't assess or certify that infrastructure. See
+  [Google Cloud's shared responsibility guidance](https://docs.cloud.google.com/architecture/framework/security/shared-responsibility-shared-fate)
+  for how responsibilities are divided.
+
+The profile in this guide checks only the GCP project settings. It doesn't check the
+operating systems inside its virtual machines or determine whether your organization meets every
+regulatory requirement.
+
+## What you'll check
+
+You'll create a Chef InSpec profile with three example checks:
 
 - No Cloud Storage bucket grants access to `allUsers` or `allAuthenticatedUsers`.
 - No ingress firewall rule open to `0.0.0.0/0` allows SSH (22) or RDP (3389).
 - No service account holds the basic Owner or Editor role on the project.
 
-By the end you'll be able to run that profile against a Google Cloud project, get a pass or fail result for each control, save the results as a JSON file you can keep as evidence, and record an approved exception so it doesn't show up as a failure.
+These examples show how to assess project settings; they aren't a complete assessment against
+the CIS Google Cloud Platform Foundations Benchmark or a regulatory compliance assessment.
+You can run the profile against a project, review a pass or fail result for each check, save the
+results as JSON evidence, and record an approved exception.
 
-[Extend the profile to more of the project](#extend-the-profile-to-more-of-the-project) then adds two more checks to the same profile, using the same pattern you'd follow for any other Google Cloud service.
+You can [extend the profile to more of the project](#extend-the-profile-to-more-of-the-project)
+to add two more checks using the same pattern.
+
+If you haven't created a Chef InSpec profile before, start with
+[The Chef way of SSH compliance](/solutions/compliance/ssh_baseline/).
 
 ## Before you begin
 
@@ -34,7 +63,7 @@ You need:
 
 - **Chef InSpec**, from [Chef Workstation](/workstation/latest/) or a [standalone install](/inspec/latest/install/).
   Run `inspec version` to confirm it's available.
-- **A Google Cloud project** to assess, and its project ID.
+- **A GCP project** to assess, and its project ID.
 - **The [Google Cloud SDK](https://cloud.google.com/sdk/docs/)**, which provides the `gcloud` command.
 - **A service account** for Chef InSpec to authenticate as, with a JSON key.
   Google Cloud recommends service accounts over user accounts for automated access.
@@ -109,7 +138,7 @@ Describe what the profile is for in the same file, leaving `inputs`, `depends`, 
 
 ```yaml
 name: gcp-baseline
-title: Google Cloud project security baseline
+title: GCP project security baseline
 maintainer: Example Organization, Inc.
 copyright: Example Organization, Inc.
 copyright_email: compliance@example.com
@@ -305,7 +334,7 @@ A Ruby syntax error, an undeclared input, or a dependency you haven't vendored s
 
 ## Run the assessment
 
-The target is the Google Cloud project, not a machine, so there's nothing to connect to over SSH:
+The target is the GCP project, not a machine, so there's nothing to connect to over SSH:
 
 ```shell
 inspec exec gcp-baseline -t gcp:// --input-file gcp-baseline/inputs.yml
@@ -335,7 +364,7 @@ The `inspec exec` output examples are illustrative; they don't represent results
 An illustrative result for a project with a public bucket and an open firewall rule looks like this:
 
 ```text
-Profile:   Google Cloud project security baseline (gcp-baseline)
+Profile:   GCP project security baseline (gcp-baseline)
 Version:   0.1.0
 
   ×  gcp-01: Cloud Storage buckets must not be publicly accessible
@@ -501,7 +530,8 @@ Every resource in the [GCP resource pack](/inspec/resource_packs/gcp/) lists its
 Running the profile by hand answers the question for today.
 Because projects change constantly, the useful version of this assessment runs again without anybody remembering to run it.
 
-Chef Automate assesses a Google Cloud project through a GCP API node manager, which creates a node reference for the project tied to a service account credential:
+Chef Automate assesses a GCP project through a GCP API node manager, which creates a
+node reference for the project tied to a service account credential:
 
 1. In Chef Automate, on the **Settings** tab, go to the **Node Integrations** page and add a **Google Cloud** node manager with the JSON key of your service account.
    The [node integrations documentation](/automate/node_integrations/) lists the fields the key must contain.
@@ -514,7 +544,7 @@ A scheduled cloud scan queries the provider each time it runs, so buckets, firew
 The two execution paths differ in where results land, not in what gets checked.
 A direct `inspec exec` run prints to your terminal and writes whatever file your `--reporter` names; a scan job stores results in Chef Automate, with history for each run.
 
-The [Compliance Phase](/client/latest/features/chef_compliance_phase/) is the third execution path, and it isn't the right one here---it runs profiles during a Chef Infra Client run on a node, and a Google Cloud project has no node to run on.
+The [Compliance Phase](/client/latest/features/chef_compliance_phase/) is the third execution path, and it isn't the right one here---it runs profiles during a Chef Infra Client run on a node, and a GCP project has no node to run on.
 Use scan jobs for cloud projects, and the Compliance Phase for the Compute Engine instances inside them.
 
 ## Where to go next
