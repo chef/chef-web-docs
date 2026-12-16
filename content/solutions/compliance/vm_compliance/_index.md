@@ -162,7 +162,7 @@ What's specific to VMs here:
 `input('template_machine_id')`
 : Reads the value from `inspec.yml`, or from `--input` at run time.
   `vm-03` compares a booted clone's ID with the ID recorded before the template was sealed.
-  The format check also catches a clone where a valid ID was not generated.
+  The format check also catches a clone where a valid ID wasn't generated.
 
 For the parts of a control that aren't specific to VMs (`impact`, `desc`, `tag`, and `cmp`), see [Write the controls in SSH compliance](/solutions/compliance/ssh_baseline/#write-the-controls).
 
@@ -219,7 +219,7 @@ Each profile reports its own results, so a reviewer can tell a VM-specific findi
 ## Read the results
 
 Illustrative output for a VMware VM that retained the ID recorded before its template was sealed
-and doesn't have guest tools installed. This output was not captured from a real VM.
+and doesn't have guest tools installed. This output wasn't captured from a real VM.
 The profile validation was run with Chef InSpec 5.24.7:
 
 ```text
