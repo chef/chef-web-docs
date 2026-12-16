@@ -51,8 +51,8 @@ Release date: December 22, 2026
 
 This release uses:
 
-- OpenResty 1.31.8.1
-- OpenJRE 17.0.9+9
+- OpenResty 1.31.9
+- OpenJRE 17.0.21.1
 - PostgreSQL 13.23.tuxcare.1.0.2
 - OpenSearch 1.3.20-tuxcare-1.0.5
 - Rack 3.2.8
