@@ -24,7 +24,8 @@ If you haven't written a Chef InSpec profile before, start with
 
 ## What VM compliance covers
 
-This guide focuses on checks inside a Linux VM. Cloud VM settings and hypervisor hosts are separate assessment targets; see [Check the VM's configuration in the platform](#check-the-vms-configuration-in-the-platform) and [Assess hypervisor hosts](#assess-hypervisor-hosts).
+This walkthrough assesses the Linux guest operating system, not the VM's cloud configuration or hypervisor host.
+For those checks, see [Check the VM's configuration in the platform](#check-the-vms-configuration-in-the-platform) and [Assess hypervisor hosts](#assess-hypervisor-hosts).
 
 ## Before you begin
 
