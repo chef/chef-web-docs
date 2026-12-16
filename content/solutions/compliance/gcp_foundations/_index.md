@@ -73,23 +73,22 @@ You need:
 You don't need to install anything in the project.
 Chef InSpec connects to the Google Cloud APIs and reads what it needs.
 
-### APIs and roles each resource requires
+### Enable APIs and grant read access
 
-Enable the APIs shown in this table before you run the profile.
-If an API is turned off, the resource returns an `Access Not Configured` error instead of data.
+Before you run the profile, enable these APIs in the GCP project:
 
-| Resources | API to enable |
-| --- | --- |
-| [`google_storage_buckets`](/inspec/resource_packs/gcp/google_storage_buckets/), [`google_storage_bucket_iam_policy`](/inspec/resource_packs/gcp/google_storage_bucket_iam_policy/) | Cloud Storage |
-| [`google_compute_firewalls`](/inspec/resource_packs/gcp/google_compute_firewalls/), [`google_compute_firewall`](/inspec/resource_packs/gcp/google_compute_firewall/) | Compute Engine |
-| [`google_project_iam_policy`](/inspec/resource_packs/gcp/google_project_iam_policy/) | Cloud Resource Manager |
+- **Cloud Storage API** for checks that inspect bucket access.
+- **Compute Engine API** for checks that inspect firewall rules.
+- **Cloud Resource Manager API** for checks that inspect project IAM policies.
 
-The service account also needs read access to what the controls inspect.
-The **Viewer** role (`roles/viewer`) covers listing buckets and firewall rules, and the **Security Reviewer** role (`roles/iam.securityReviewer`) covers reading IAM policies.
-Grant both on the project you're assessing.
+The Chef InSpec service account also needs read access to these resources.
+Grant it:
 
-A missing permission or a turned-off API surfaces as a Google Cloud API error on the control that needed it, not as a failing assertion.
-Resolve those before you interpret any result as a finding.
+- `roles/viewer` to list buckets and firewall rules.
+- `roles/iam.securityReviewer` to read project IAM policies.
+
+If an API is disabled or the service account lacks permission, Google Cloud returns an API error instead of a control failure.
+Resolve the setup issue and rerun the profile before interpreting results.
 
 ## Get the GCP resource pack
 
