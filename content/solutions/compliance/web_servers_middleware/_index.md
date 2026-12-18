@@ -1,73 +1,17 @@
 +++
-title = "The Chef way of configuring web servers and middleware"
-description = "Assess web servers and middleware with Chef InSpec: check NGINX and Apache Tomcat configuration, the TLS protocols and HTTP headers clients see, and certificate expiry, then run the same checks before every release and across your fleet."
+title = "The Chef way of web server and middleware compliance"
+description = "Use Chef InSpec to assess NGINX and Apache Tomcat configuration, TLS protocols, HTTP security headers, and certificate expiry."
 draft = false
 gh_repo = "chef-web-docs"
 
 [menu.overview]
   identifier = "overview/solutions/compliance/web_servers_middleware"
   parent = "overview/solutions/compliance"
-  title = "Configuring web servers and middleware"
+  title = "Web server compliance"
   weight = 14
 +++
 
-Web servers and middleware are the part of your fleet that the internet talks to directly.
-A version string left in a response header, a TLS 1.0 listener nobody turned off, or a Tomcat example application that shipped with the package is visible to anyone who sends a request.
-
-Those settings drift for ordinary reasons.
-A package upgrade restores a default configuration file, a team adds a virtual host by copying an old one, and a certificate renewal is missed because nobody owned it.
-Checking them by hand after each change doesn't scale, and it doesn't leave evidence you can show an assessor.
-
-The steps below write a Chef InSpec profile for NGINX and Apache Tomcat, run it against a server together with a published benchmark, run it again before a configuration change ships, and then adapt it to the other web servers and middleware in your fleet.
-
-## What web server and middleware compliance covers
-
-A web tier is assessed at four layers.
-Each layer answers a different question, and a server can pass one layer while failing another, so check all four.
-
-| Layer | What you're asking | How Chef assesses it |
-| --- | --- | --- |
-| **Host operating system** | Is the server the web tier runs on configured to its benchmark? | CIS Benchmark and DISA STIG profiles for the operating system |
-| **Server configuration** | Do the configuration files set what your standard requires? | Configuration resources such as `nginx_conf`, `apache_conf`, and `xml`, plus published benchmarks |
-| **Behavior on the wire** | What does a client actually see---which TLS protocols, which response headers? | Network resources such as `ssl` and `http` |
-| **Certificates** | Is the certificate valid, strong enough, and far enough from expiry? | The `x509_certificate` resource |
-
-The configuration and wire layers check the same requirement from two directions.
-A configuration file can set `ssl_protocols TLSv1.2 TLSv1.3;` while an included file, a load balancer, or a second listener still accepts TLS 1.0.
-Checking the file tells you what was intended.
-Checking the wire tells you what's true.
-
-### Published benchmarks
-
-Chef publishes audit and remediation content for these web servers and middleware:
-
-| Technology | Benchmarks Chef covers |
-| --- | --- |
-| Apache HTTP Server | CIS Apache HTTP Server 2.2 and 2.4 |
-| Microsoft IIS | CIS Microsoft IIS 10, STIG Microsoft IIS 10.0 |
-| NGINX | CIS NGINX (remediation only) |
-| Apache Tomcat | CIS Apache Tomcat 5.5, 8, 9, 10, 10.1, and 11 |
-| IBM WebSphere Liberty | CIS IBM WebSphere Liberty |
-| Microsoft SharePoint and Exchange | CIS Microsoft SharePoint 2016, CIS Microsoft Exchange Server 2016 |
-
-Coverage differs by version.
-Some benchmarks have audit content only, some have remediation content only, and some have both.
-Check the [Web Servers](/premium_content/web_servers/) and [Applications / Middleware](/premium_content/applications_middleware/) coverage tables for the exact audit and remediation versions before you plan around one.
-
-There's no published audit benchmark for NGINX, which is one reason the profile on this page starts with NGINX.
-
-## What you'll build
-
-A Chef InSpec profile with six controls that assert:
-
-- NGINX doesn't disclose its version.
-- The HTTPS listener refuses SSL 3.0, TLS 1.0, and TLS 1.1.
-- Responses send HTTP Strict Transport Security (HSTS) with a `max-age` of at least six months, and send `X-Content-Type-Options` and `X-Frame-Options`.
-- The server certificate is valid for at least 30 more days and uses a key of at least 2048 bits.
-- The Tomcat shutdown port is disabled.
-- The Tomcat example, documentation, and management applications aren't deployed.
-
-By the end you'll be able to run that profile against a web server, run it in the same command as a published benchmark, run it before a configuration change reaches production, and extend it to Apache HTTP Server, IIS, and other middleware.
+Use this guide to assess a Linux web server running NGINX, Apache Tomcat, or both. The Chef InSpec profile checks server configuration, TLS protocols, HTTP security headers, and the NGINX certificate's expiry. You can run it over SSH alongside applicable published benchmarks for the web server and host operating system, when available.
 
 ## Before you begin
 
@@ -75,17 +19,17 @@ You need:
 
 - **Chef InSpec**, from [Chef Workstation](/workstation/latest/) or a
   [standalone install](/inspec/latest/install/).
-  Run `inspec version` to confirm it's available.
+  Run `inspec version` to confirm the installation.
 - **A Linux server running NGINX, Apache Tomcat, or both**, that you can reach over SSH with an account that can escalate with `sudo`.
-  The controls skip whichever one isn't installed.
+  Chef InSpec skips controls for services that are absent.
   For Apache HTTP Server and IIS, see [Adapt the profile to other web servers and middleware](#adapt-the-profile-to-other-web-servers-and-middleware).
-- **Network access to the HTTPS port** from the machine that runs Chef InSpec.
-  The `ssl` resource opens TLS connections to the target's host name, so a firewall between you and the server affects the result.
-- **The paths your installation uses**: the main NGINX configuration file, the certificate NGINX presents, and the Tomcat `CATALINA_BASE` directory.
+- **An HTTPS listener on the target server** and OpenSSL available on that server for the TLS checks.
+  For SSH targets, the HTTP check also runs on the target and defaults to `https://localhost/`.
+- **Your installation's paths**: the main NGINX configuration file, the certificate NGINX presents, and the Tomcat `CATALINA_BASE` directory.
   The defaults on this page are `/etc/nginx/nginx.conf`, `/etc/nginx/tls/server.crt`, and `/opt/tomcat`.
 
-You don't need to install anything on the server.
-Chef InSpec connects to it and reads what it needs.
+You don't need to install Chef InSpec on the server.
+Chef InSpec connects over SSH and uses the server's existing OpenSSL command for TLS checks.
 
 ## Create a profile
 
@@ -136,7 +80,7 @@ inputs:
     type: Numeric
     value: 15768000
   - name: certificate_path
-    description: Path to the certificate the web server presents
+    description: Path to the certificate NGINX presents
     type: String
     value: /etc/nginx/tls/server.crt
   - name: certificate_min_days
@@ -149,14 +93,14 @@ inputs:
     value: /opt/tomcat
 ```
 
-The `inputs` hold the values that differ between servers and organizations: where the configuration and certificate live, which port serves HTTPS, and how strict your HSTS and certificate expiry thresholds are.
-Keeping them out of the controls means one profile covers servers that are laid out differently.
-Override them at run time with `--input`, or keep them in an input file for each server role.
+The `inputs` contain values that vary by server and organization: configuration and certificate paths, the HTTPS port, the HSTS threshold, and the certificate expiry threshold.
+Keep these values outside the controls so one profile can cover different server layouts.
+Set them at run time with `--input`, or store them in an input file for each server role.
 See [Chef InSpec inputs](/inspec/latest/profiles/inputs/).
 
-The `hsts_min_max_age` default of 15768000 seconds is six months, the minimum the CIS NGINX Benchmark recommends.
+The `hsts_min_max_age` default of 15768000 seconds is a six-month example threshold. Set it to the value required by your organization's policy.
 
-`supports` limits the profile to Linux, as in [Create a profile](/solutions/compliance/ssh_baseline/#create-a-profile) in the SSH compliance page.
+The `supports` setting limits the profile to Linux, as described in [Create a profile](/solutions/compliance/ssh_baseline/#create-a-profile) in the SSH compliance page.
 
 ## Write the controls
 
@@ -184,10 +128,14 @@ end
 
 control 'web-02' do
   impact 'high'
-  title 'Accept only TLS 1.2 and later'
-  desc 'The HTTPS listener must refuse SSL 3.0, TLS 1.0, and TLS 1.1 connections.'
-  desc 'rationale', 'Older protocol versions have known weaknesses and are disallowed by PCI DSS and NIST SP 800-52.'
+  title 'Accept TLS 1.2 and reject older protocols'
+  desc 'The HTTPS listener must accept TLS 1.2 and refuse SSL 3.0, TLS 1.0, and TLS 1.1 connections.'
+  desc 'rationale', "Use the TLS versions approved by your organization's security standard."
   tag 'web', 'tls'
+
+  describe ssl(port: input('tls_port')).protocols('tls1.2') do
+    it { should be_enabled }
+  end
 
   %w(ssl3 tls1.0 tls1.1).each do |protocol|
     describe ssl(port: input('tls_port')).protocols(protocol) do
@@ -218,10 +166,14 @@ end
 
 control 'web-04' do
   impact 'high'
-  title 'Renew certificates before they expire'
-  desc 'The certificate the web server presents must remain valid for at least the configured number of days.'
+  title 'Renew the NGINX certificate before it expires'
+  desc 'The certificate NGINX presents must remain valid for at least the configured number of days.'
   desc 'rationale', 'An expired certificate takes the service down for every client that validates it.'
   tag 'web', 'tls', 'certificate'
+
+  only_if("NGINX isn't installed on this target.") do
+    file(input('nginx_conf_path')).exist?
+  end
 
   describe x509_certificate(input('certificate_path')) do
     its('validity_in_days') { should be >= input('certificate_min_days') }
@@ -263,26 +215,28 @@ control 'mw-02' do
 end
 ```
 
-What's specific to web servers and middleware here:
+These details are specific to web servers and middleware:
 
 `nginx_conf(...).params.dig('http', 0, 'server_tokens')`
 : The [`nginx_conf` resource](/inspec/latest/resources/core/nginx_conf/) parses `nginx.conf` and every file it includes into nested `params`.
   `web-01` reads `server_tokens` from the first `http` block.
-  If the directive isn't set at all, the value is empty and the control fails, which is correct, because NGINX sends its version by default.
-  The `nginx_conf` resource is marked experimental, so confirm it parses your configuration by running `web-01` against one server before you roll it out.
+  An unset `server_tokens` directive returns an empty value and fails this control; NGINX enables the directive by default.
+  The `nginx_conf` resource remains experimental, so test it against one server before rollout.
 
 `ssl(port: ...).protocols(...)`
 : The [`ssl` resource](/inspec/latest/resources/core/ssl/) attempts a handshake with each protocol and reports whether the server accepted it.
-  `web-02` checks what the listener actually accepts, not what a configuration file says it should, so it catches a second listener or an included file that re-enables an old protocol.
+  The handshake runs from the target server, so the target needs OpenSSL available.
+  `web-02` checks that the listener accepts TLS 1.2 and refuses older protocols.
 
 `http(...)` and `headers`
-: The [`http` resource](/inspec/latest/resources/core/http/) sends the request from the target itself when you assess a remote server, so `https://localhost/` reaches the local listener without opening it to your workstation.
-  `ssl_verify: false` lets the request succeed against a certificate issued for the public name.
-  `web-03` extracts the number from `max-age` and compares it, because a header that's present with `max-age=0` turns HSTS off.
+: The [`http` resource](/inspec/latest/resources/core/http/) runs on the target by default when Chef InSpec assesses a remote node.
+  The default `https://localhost/` URL checks the target's local HTTPS listener. Set `site_url` to another URL the target can reach to test a different endpoint.
+  `ssl_verify: false` disables certificate verification for this request; `web-04` checks the certificate file.
+  `web-03` parses `max-age` as an integer, so `max-age=0` turns HSTS off and fails the check.
 
 `x509_certificate`
 : The [`x509_certificate` resource](/inspec/latest/resources/core/x509_certificate/) reads the certificate file and reports `validity_in_days` as the time left until it expires.
-  Set `certificate_min_days` longer than your renewal process takes, so a failure is a warning you can act on, not an outage.
+  Set `certificate_min_days` to cover your renewal lead time, so you have time to act on a failure.
 
 `xml(...)` with `Server/@port`
 : The [`xml` resource](/inspec/latest/resources/core/xml/) evaluates an XPath expression against `server.xml` and returns an array of matches.
@@ -290,21 +244,24 @@ What's specific to web servers and middleware here:
 
 `only_if`
 : Runs the control only when the condition is true, and reports it as skipped otherwise.
-  The NGINX and Tomcat controls use it so the same profile runs on a server that has only one of them.
+  The NGINX and Tomcat controls use it to skip checks for services that are absent from the target.
 
-For the parts of a control that aren't specific to web servers---`impact`, `desc`, `tag`, and `cmp`---see [Write the controls](/solutions/compliance/ssh_baseline/#write-the-controls) in the SSH compliance page.
+For shared control elements such as `impact`, `desc`, `tag`, and `cmp`, see [Write the controls](/solutions/compliance/ssh_baseline/#write-the-controls) in the SSH compliance page.
 
-## Validate the profile
+## Check the profile
 
 ```shell
-inspec check web-tier-baseline
+inspec check ./web-tier-baseline --legacy-check
 ```
 
+The legacy checker loads profile controls regardless of the workstation's operating system, so use it when the profile's `supports` setting excludes your workstation.
+Checked with Chef InSpec 5.24.7.
+
 ```text
-Location :   web-tier-baseline
+Location :   ./web-tier-baseline
 Profile :    web-tier-baseline
 Controls :   6
-Timestamp :  2026-11-06T13:26:58+05:30
+Timestamp :  2026-12-18T10:04:33+05:30
 Valid :      true
 
 No errors, warnings, or offenses
@@ -315,18 +272,18 @@ No errors, warnings, or offenses
 Run the profile against a server over SSH:
 
 ```shell
-inspec exec web-tier-baseline \
+inspec exec ./web-tier-baseline \
   --target ssh://admin@web01.example.com \
   --key-files ~/.ssh/id_rsa \
   --sudo
 ```
 
-`--sudo` is needed because private keys, Tomcat configuration, and some NGINX include files are readable only by root or the service account.
+Use `--sudo` to read root-owned Tomcat configuration and NGINX include files on the target.
 
-If a server is laid out differently from the defaults, override the inputs for that run:
+If a server uses different paths, override the inputs for that run:
 
 ```shell
-inspec exec web-tier-baseline \
+inspec exec ./web-tier-baseline \
   --target ssh://admin@web02.example.com \
   --key-files ~/.ssh/id_rsa \
   --sudo \
@@ -335,12 +292,12 @@ inspec exec web-tier-baseline \
 
 ### Run it with a published benchmark
 
-The profile above checks your organization's standard.
-The web server, the middleware, and the host operating system each still need their own benchmark.
+This profile checks your organization's standard.
+Use published profiles for the web server, middleware, and host operating system when available.
 `inspec exec` accepts more than one profile, so pass them together and assess the server in a single run:
 
 ```shell
-inspec exec web-tier-baseline path/to/tomcat-benchmark-profile path/to/os-benchmark-profile \
+inspec exec ./web-tier-baseline path/to/tomcat-benchmark-profile path/to/os-benchmark-profile \
   --target ssh://admin@web01.example.com \
   --key-files ~/.ssh/id_rsa \
   --sudo \
@@ -352,7 +309,7 @@ Each profile reports its own results, so a reviewer can tell a finding against y
 
 ## Read the results
 
-A run against a server running NGINX and Tomcat with package defaults, a missing HSTS header, and a certificate that expires in 20 days:
+The following output is illustrative, not from a real server. It shows NGINX and Tomcat, a missing HSTS header, and a certificate with 20 days left before expiry.
 
 ```text
 Profile:   Web server and middleware baseline (web-tier-baseline)
@@ -367,7 +324,8 @@ Target:    ssh://admin@web01.example.com:22
 
      (compared using `cmp` matcher)
 
-  ✔  web-02: Accept only TLS 1.2 and later
+  ✔  web-02: Accept TLS 1.2 and reject older protocols
+     ✔  SSL/TLS on web01.example.com:443 with protocol == "tls1.2" is expected to be enabled
      ✔  SSL/TLS on web01.example.com:443 with protocol == "ssl3" is expected not to be enabled
      ✔  SSL/TLS on web01.example.com:443 with protocol == "tls1.0" is expected not to be enabled
      ✔  SSL/TLS on web01.example.com:443 with protocol == "tls1.1" is expected not to be enabled
@@ -377,10 +335,10 @@ Target:    ssh://admin@web01.example.com:22
           got:    0
      ✔  HTTP GET on https://localhost/ headers.X-Content-Type-Options is expected to cmp == "nosniff"
      ✔  HTTP GET on https://localhost/ headers.X-Frame-Options is expected to match /\A(DENY|SAMEORIGIN)\z/i
-  ×  web-04: Renew certificates before they expire (1 failed)
+  ×  web-04: Renew the NGINX certificate before it expires (1 failed)
      ×  x509_certificate /etc/nginx/tls/server.crt validity_in_days is expected to be >= 30
      expected: >= 30
-          got:    19.986562904386574
+          got:    20
      ✔  x509_certificate /etc/nginx/tls/server.crt key_length is expected to be >= 2048
   ×  mw-01: Disable the Tomcat shutdown port
      ×  XML /opt/tomcat/conf/server.xml Server/@port is expected to cmp == ["-1"]
@@ -399,74 +357,53 @@ Target:    ssh://admin@web01.example.com:22
 
 
 Profile Summary: 1 successful control, 5 control failures, 0 controls skipped
-Test Summary: 9 successful, 5 failures, 0 skipped
+Test Summary: 10 successful, 5 failures, 0 skipped
 ```
 
 `web-04` is the finding to act on first.
-It's the only one with a deadline: in 20 days the service stops working for every client, regardless of how the rest is configured.
-
-`web-01`, `mw-01`, and `mw-02` are package defaults.
-Every server installed the same way has the same findings, so fix them in the cookbook or image that builds the server, not on each server.
-See [Fix what fails](#fix-what-fails).
+It has a deadline: after the certificate expires, clients that check it will reject the connection.
 
 `web-03` shows `got: 0` because the response has no `Strict-Transport-Security` header.
 A header with `max-age=0` reports the same value and fails the same way.
 
-On a server without NGINX or Tomcat, the matching controls report as skipped with their `only_if` message, not as a pass:
+Chef InSpec skips a service's controls when that service is absent and reports the `only_if` message, not a pass:
 
 ```text
   ↺  mw-01: Disable the Tomcat shutdown port
      ↺  Skipped control due to only_if condition: Tomcat isn't installed at the configured tomcat_home.
 ```
 
-For exit codes, keeping results as evidence, and recording an accepted exception as a waiver, the steps are the same as for any profile:
+For exit codes, saving scan evidence, and recording an accepted exception as a waiver, follow the same steps as for any profile:
 
 - [Check the exit code](/solutions/compliance/ssh_baseline/#check-the-exit-code)
 - [Keep the results](/solutions/compliance/ssh_baseline/#keep-the-results)
 - [Waive an exception you've accepted](/solutions/compliance/ssh_baseline/#waive-an-exception-youve-accepted)
 
-## Check configuration before it ships
+## Check an image before release
 
-Most web tier findings are introduced by a change: a new virtual host, a cookbook update, or a package upgrade.
-The cheapest place to catch them is before the change reaches production.
-
-Use [Test Kitchen](/workstation/latest/tools/kitchen/) to build a server with the cookbook that configures your web tier, run the profile against it, and destroy it.
-Configure the InSpec verifier in `kitchen.yml` to run the same profiles you run in production:
+If your release process builds a server image, use [Test Kitchen](/workstation/latest/tools/kitchen/) to launch a test instance from that image and run this profile as its Chef InSpec verifier.
+Configure the Test Kitchen driver to use your image; add this verifier section to the relevant suite in `kitchen.yml`:
 
 ```yaml
-verifier:
-  name: inspec
-
 suites:
-  - name: web
-    run_list:
-      - recipe[web_tier::default]
+  - name: web-image
     verifier:
+      name: inspec
       inspec_tests:
         - path: ../web-tier-baseline
       inputs:
         site_url: https://localhost/
 ```
 
-Then build, verify, and destroy the test instance:
+The snippet configures the verifier only; the Test Kitchen driver and image settings depend on your platform. It uses no Chef Infra cookbook convergence.
+When using a test image, account for the difference between its certificate and the production certificate:
 
-```shell
-kitchen test web
-```
-
-Two things to account for when you verify configuration this way:
-
-- **Test the certificate file at its path.**
-  The `x509_certificate` resource reads the certificate file at the path you give it, so pass the file path, not the certificate contents.
-  A test instance usually has a self-signed certificate, so `web-04` measures the test certificate's expiry, not production's.
-  Override `certificate_min_days` for the test suite, or waive `web-04` there, and rely on the scheduled production run for expiry.
-- **Run the same profile version everywhere.**
-  Pin the profile version that Test Kitchen and production use, so a change that passes in CI is assessed against the same controls in production.
+- The `x509_certificate` resource checks the certificate file at `certificate_path`. A test certificate may have a shorter validity period than the production certificate, so set `certificate_min_days` appropriately for the test suite.
+- Use the same profile version in the test suite and in production.
 
 ## Adapt the profile to other web servers and middleware
 
-The controls above follow one pattern: read the configuration with a resource that understands its format, then check behavior on the wire.
-The same pattern applies to the rest of the web tier:
+For Apache HTTP Server and IIS, use the matching resources below. Keep Windows controls in a separate profile; use `xml` for middleware whose configuration has no dedicated resource.
 
 | Technology | Configuration resource | Example check |
 | --- | --- | --- |
@@ -479,7 +416,7 @@ The same pattern applies to the rest of the web tier:
 Two things to account for:
 
 - **`apache_conf` needs `ServerRoot`.**
-  The resource follows `Include` directives only when `ServerRoot` is set in the configuration, so a configuration without it reports only the main file's settings.
+  The resource follows `Include` directives only when you set `ServerRoot`; without it, the resource reports only the main file's settings.
 - **IIS runs on Windows.**
   Put IIS controls in a separate profile that `supports` the `windows` platform family, and run it over WinRM, as described in the [Chef InSpec CLI reference](/inspec/latest/reference/cli/).
   The `ssl`, `http`, and `x509_certificate` checks work the same way on Windows targets.
@@ -488,41 +425,16 @@ For middleware without a dedicated resource, such as message brokers, see [The C
 
 ## Assess web servers across your fleet
 
-Running a profile by hand answers a question once.
-Running it on a schedule catches a certificate that's about to expire, or a setting that a package upgrade reset.
-
-- **Servers managed by Chef Infra Client:**
-  add the profile to the [Compliance Phase](/client/latest/features/chef_compliance_phase/), so every Chef Infra Client run assesses the server it configured.
-- **Servers that aren't:**
-  add them as nodes in Chef Automate and create a recurring [scan job](/automate/scan_jobs/), or enroll them in [Chef 360 Platform](/360/latest/use/operators/node_enrollment/) and run scans as [Chef Courier jobs](/360/latest/use/operators/job_execution/).
-
-Web servers are often VMs or cloud instances, so the discovery and scheduling options in [Assess VMs across your fleet](/solutions/compliance/vm_compliance/#assess-vms-across-your-fleet) apply here too.
-Tag nodes by role, such as `web` or `tomcat`, so a scan job runs this profile only where it applies.
-
-Run `web-04` at least daily on production servers.
-A certificate expiry check that runs weekly can miss the renewal window entirely.
-
-Report results into [compliance reporting](/automate/reports/), where you can filter by profile and control to see every server that fails `web-04`.
+For servers managed by Chef Infra Client, add the profile to the [Compliance Phase](/client/latest/features/chef_compliance_phase/).
+For other servers, use recurring [Chef Automate scan jobs](/automate/scan_jobs/).
 
 ## Fix what fails
 
-For published benchmarks, [compliance remediation](/solutions/compliance/#compliance-remediation) content corrects the configuration behind failing controls on servers managed by Chef Infra Client.
-Check remediation coverage for your benchmark and version first, for example, CIS NGINX has remediation content but no audit content, and some Tomcat versions have audit content but no remediation content.
+For a published benchmark, use its remediation content when available. Check the [Web Servers](/premium_content/web_servers/) and [Applications / Middleware](/premium_content/applications_middleware/) coverage tables for the versions with remediation.
 
-For findings from your own profile, fix the source rather than each server:
-
-- **A finding on every server built the same way** is a build finding.
-  Fix the cookbook or image, reverify it with [Test Kitchen](#check-configuration-before-it-ships), then roll it out.
-- **A finding on one server** is drift.
-  Fix it with Chef Infra Client, so the fix is reapplied if it drifts again, and reassess to confirm the control passes.
-- **A certificate finding** is a renewal process finding.
-  Renew the certificate now, then find out why renewal didn't happen before the threshold.
-- **A finding you've accepted**, such as a legacy application that requires TLS 1.1 until a dated migration, is a waiver with a justification and an expiration date, not an ignored failure.
+For findings from this profile, update the NGINX or Tomcat configuration through your normal change process, then run the profile again. Renew certificates before they reach the configured expiry threshold. If you accept a finding, record the exception with a reason and an expiry date using the [waiver process](/solutions/compliance/ssh_baseline/#waive-an-exception-youve-accepted).
 
 ## Where to go next
-
-**Turn it on for the fleet.**
-Enable the [Compliance Phase](/client/latest/features/chef_compliance_phase/) on managed servers, and create recurring [scan jobs](/automate/scan_jobs/) for servers that Chef Infra Client doesn't manage.
 
 **Add the published benchmark for each server.**
 Use the [Web Servers](/premium_content/web_servers/) and [Applications / Middleware](/premium_content/applications_middleware/) coverage tables to match each web server and middleware version to its benchmark.
