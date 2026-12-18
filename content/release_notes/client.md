@@ -362,7 +362,7 @@ Release date: February 5, 2026
 - This release doesn't support FIPS Mode.
 - The chef_client_systemd_timer resource doesn't work with SELinux.
 
-## Chef Infra Client 18.12.0
+## Chef Infra Client 18.12.1
 
 Release date: December 22, 2026
 
