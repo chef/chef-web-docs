@@ -40,13 +40,22 @@ Builder compatibility: These promotion options require a recent Builder. Older B
 
 ACLOCAL_PATH and CMAKE_PREFIX_PATH are now aggregated from package dependencies, making Autoconf and CMake dependencies easier to discover during builds.
 
+#### Package signing validation
+
+Package installation, verified downloads, and `hab pkg verify` now check that the signing key belongs to the package's origin.
+
 ### Bug Fixes
 
-`hab pkg upload` now preserves Builder’s rejection reason, for example, an invalid signature or unknown signing key, instead of reporting every rejection as a malformed archive. Permanent rejections are no longer retried.
+- `hab pkg upload` now preserves Builder’s rejection reason, for example, an invalid signature or unknown signing key, instead of reporting every rejection as a malformed archive. Permanent rejections are no longer retried.
+- On Linux and macOS, Studio elevation now requests specific environment variables instead of using `sudo -E`, supporting systems such as Ubuntu 26.04 that use sudo-rs.
+- Key-cache search errors now include the search path and underlying error instead of reporting only "Couldn't glob!".
 
 ### Backwards incompatibilities
 
 Windows installer channel selection: When `-Channel` is omitted, install.ps1 now honors HAB_BLDR_CHANNEL if set; previously it always defaulted to stable. Pass `-Channel stable` explicitly to preserve the previous behavior.
+
+- Package artifacts signed by a key from a different origin are now rejected. Rebuild and sign affected packages with a key belonging to the package's origin.
+- Studio elevation no longer requests preservation of the entire caller environment. It requests `HAB_*` and selected Studio, build, proxy, and Docker variables; other variables may be filtered by sudoers.
 
 ## Chef Habitat 2.1.23
 
