@@ -11,7 +11,11 @@ gh_repo = "chef-web-docs"
   weight = 14
 +++
 
-Use this guide to assess a Linux web server running NGINX, Apache Tomcat, or both. The Chef InSpec profile checks server configuration, TLS protocols, HTTP security headers, and the NGINX certificate's expiry. You can run it over SSH alongside applicable published benchmarks for the web server and host operating system, when available.
+Web servers and middleware handle requests for your applications. A package update or deployment can change which TLS versions a server accepts, the headers it returns, or the configuration it uses. Repeatable compliance checks help you catch unexpected changes and apply the same expectations across servers.
+
+In this guide, you'll create a Chef InSpec profile for Linux systems running NGINX and Apache Tomcat. It checks NGINX's `server_tokens` setting and certificate expiry, tests the HTTPS listener and response headers, and checks Tomcat's shutdown port and bundled applications. You'll run the profile over SSH and can combine it with published benchmarks when coverage is available.
+
+The profile assesses the web server and middleware only; configuring them and assessing the host operating system are separate tasks.
 
 ## Before you begin
 
