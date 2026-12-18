@@ -40,6 +40,7 @@ flagWords:
 # words - project terms that aren't in the shared Chef dictionaries.
 # GitHub product terminology used in the Compliance solution pages.
 words:
+- walkthrough
 # Package tokens used in Chef 360 release notes.
 - libaprutil
 - CODEOWNERS
@@ -150,6 +151,24 @@ words:
 - windowsserverhostosusingtraditionalauditing
 - windowsserverhostosusingunifiedauditing
 - yaml
+
+ignoreWords:
+- entra
+- authid
+- rolsuper
+- rolname
+- rolcanlogin
+- rolpassword
+- psql
+- mysqld
+- sqlcmd
+- sqlplus
+- oracledb
+- mssql
+- tablespace
+- mariadb
+- sobject
+- sobjects
 
 ignorePaths:
 - ".expeditor/**/*"
