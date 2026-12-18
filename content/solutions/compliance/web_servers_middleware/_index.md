@@ -308,7 +308,7 @@ inspec exec ./web-tier-baseline path/to/tomcat-benchmark-profile path/to/os-benc
   --reporter cli json:web01-results.json
 ```
 
-Get the benchmark profiles from the [Chef Automate Profiles page](/automate/profiles/), and confirm the version you need in the [Web Servers](/premium_content/web_servers/), [Applications / Middleware](/premium_content/applications_middleware/), and [Operating Systems](/premium_content/operating_systems/) coverage tables.
+Pass each published profile's local path to `inspec exec`. The CLI run doesn't require Chef Automate. To get profiles from Chef Automate, download them from its [Profiles page](/automate/profiles/). Check the [Web Servers](/premium_content/web_servers/), [Applications / Middleware](/premium_content/applications_middleware/), and [Operating Systems](/premium_content/operating_systems/) coverage tables for supported versions.
 Each profile reports its own results, so a reviewer can tell a finding against your standard from a benchmark finding.
 
 ## Read the results
@@ -407,44 +407,74 @@ When using a test image, account for the difference between its certificate and 
 
 ## Adapt the profile to other web servers and middleware
 
-For Apache HTTP Server and IIS, use the matching resources below. Keep Windows controls in a separate profile; use `xml` for middleware whose configuration has no dedicated resource.
+These controls target NGINX and Tomcat on Linux. For another server, replace the product-specific controls with checks for its configuration and keep platform-specific checks in a profile that supports the target operating system. The examples below show Apache HTTP Server and IIS.
 
-| Technology | Configuration resource | Example check |
-| --- | --- | --- |
-| Apache HTTP Server | [`apache_conf`](/inspec/latest/resources/core/apache_conf/) | `its('ServerTokens') { should cmp 'Prod' }` |
-| Microsoft IIS | [`iis_site`](/inspec/latest/resources/core/iis_site/), [`iis_app`](/inspec/latest/resources/core/iis_app/) | `it { should have_binding('https :443:www.example.com sslFlags=Ssl') }` |
-| Apache Tomcat, IBM WebSphere Liberty, and other Java middleware | [`xml`](/inspec/latest/resources/core/xml/) | An XPath expression against the server's XML configuration file |
-| Applications configured with JSON, YAML, or INI files | [`json`](/inspec/latest/resources/core/json/), [`yaml`](/inspec/latest/resources/core/yaml/), [`ini`](/inspec/latest/resources/core/ini/) | Check a setting by its key path |
-| Any listener | [`port`](/inspec/latest/resources/core/port/), [`ssl`](/inspec/latest/resources/core/ssl/), [`http`](/inspec/latest/resources/core/http/) | Check what's listening and what clients see |
+### Apache configuration
 
-Two things to account for:
+For Apache HTTP Server, use [`apache_conf`](/inspec/latest/resources/core/apache_conf/) to check directives. This control checks that Apache sets `ServerTokens` to `Prod`:
 
-- **`apache_conf` needs `ServerRoot`.**
-  The resource follows `Include` directives only when you set `ServerRoot`; without it, the resource reports only the main file's settings.
-- **IIS runs on Windows.**
-  Put IIS controls in a separate profile that `supports` the `windows` platform family, and run it over WinRM, as described in the [Chef InSpec CLI reference](/inspec/latest/reference/cli/).
-  The `ssl`, `http`, and `x509_certificate` checks work the same way on Windows targets.
+```ruby
+control 'apache-01' do
+  impact 'medium'
+  title 'Limit Apache version details'
+  desc 'Require Apache to set ServerTokens to Prod.'
 
-For middleware without a dedicated resource, such as message brokers, see [The Chef way of custom compliance checks](/solutions/compliance/custom_compliance_checks/) for resource packs and for writing your own resources.
+  describe apache_conf do
+    its('ServerTokens') { should cmp 'Prod' }
+  end
+end
+```
+
+If the Apache configuration uses `Include` directives, it must define `ServerRoot` for `apache_conf` to read the included files.
+
+### Windows web server
+
+IIS runs on Windows. Set the profile's platform support to Windows and run it against the server over WinRM, as described in the [Chef InSpec CLI reference](/inspec/latest/reference/cli/):
+
+```yaml
+supports:
+  - platform-family: windows
+```
+
+To require an HTTPS binding for a site, use [`iis_site`](/inspec/latest/resources/core/iis_site/):
+
+```ruby
+control 'iis-01' do
+  impact 'medium'
+  title 'Require HTTPS for the default site'
+  desc 'Require Default Web Site to bind to HTTPS on port 443 for www.example.com.'
+
+  describe iis_site('Default Web Site') do
+    it { should have_binding('https :443:www.example.com sslFlags=Ssl') }
+  end
+end
+```
+
+Replace the example site and host names with the values from your IIS configuration.
+
+For other middleware, look for a core Chef InSpec resource that reads its configuration format. If no resource fits, see [The Chef way of custom compliance checks](/solutions/compliance/custom_compliance_checks/) for resource packs and custom resources.
 
 ## Assess web servers across your fleet
 
-For servers managed by Chef Infra Client, add the profile to the [Compliance Phase](/client/latest/features/chef_compliance_phase/).
-For other servers, use recurring [Chef Automate scan jobs](/automate/scan_jobs/).
+Choose a scan method based on how you manage the server. If Chef Infra Client manages it, enable the [Compliance Phase](/client/latest/features/chef_compliance_phase/) and configure it to run this profile with client runs. Otherwise, run the profile on demand with `inspec exec` over SSH, or use Chef Automate when you need recurring scans and centralized compliance reporting.
+
+For the Chef Automate workflow, add servers with [SSH credentials](/automate/node_credentials/) or through a supported [node integration](/automate/node_integrations/). Install the profile from the [Chef Automate Profiles page](/automate/profiles/) in your namespace, then create a recurring [scan job](/automate/scan_jobs/). Chef Automate sends scan results to [compliance reporting](/automate/reports/).
 
 ## Fix what fails
 
-For a published benchmark, use its remediation content when available. Check the [Web Servers](/premium_content/web_servers/) and [Applications / Middleware](/premium_content/applications_middleware/) coverage tables for the versions with remediation.
+For a published benchmark finding, check whether remediation content covers that product and benchmark version. Audit and remediation coverage can differ; the [Web Servers](/premium_content/web_servers/) and [Applications / Middleware](/premium_content/applications_middleware/) pages list supported versions. See [compliance remediation](/solutions/compliance/#compliance-remediation) before applying a remediation cookbook.
 
-For findings from this profile, update the NGINX or Tomcat configuration through your normal change process, then run the profile again. Renew certificates before they reach the configured expiry threshold. If you accept a finding, record the exception with a reason and an expiry date using the [waiver process](/solutions/compliance/ssh_baseline/#waive-an-exception-youve-accepted).
+Chef InSpec reports failures; it doesn't change the server configuration. For findings from this profile:
+
+- **NGINX or Tomcat setting:** Correct it through your normal configuration or change process, then run the profile again.
+- **Certificate expiry:** Renew the NGINX certificate and rerun the profile. Confirm that it meets the `certificate_min_days` threshold.
+- **Accepted exception:** Record a justification and expiry date with the [waiver process](/solutions/compliance/ssh_baseline/#waive-an-exception-youve-accepted).
 
 ## Where to go next
 
-**Add the published benchmark for each server.**
-Use the [Web Servers](/premium_content/web_servers/) and [Applications / Middleware](/premium_content/applications_middleware/) coverage tables to match each web server and middleware version to its benchmark.
+This profile checks your organization's web-tier requirements; it doesn't replace a published benchmark. For broader coverage, add the profiles that match your web server, middleware, and Linux versions. Check the [Web Servers](/premium_content/web_servers/), [Applications / Middleware](/premium_content/applications_middleware/), and [Operating Systems](/premium_content/operating_systems/) coverage tables before choosing profiles.
 
-**Prepare for an assessment.**
-See [Prepare for a compliance assessment](/solutions/compliance/#prepare-for-a-compliance-assessment) for filtering, exporting, and accounting for every failing control.
+For help filtering and exporting results and accounting for accepted exceptions, see [Prepare for a compliance assessment](/solutions/compliance/#prepare-for-a-compliance-assessment).
 
 ## Related
 
