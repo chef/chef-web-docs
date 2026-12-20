@@ -29,7 +29,7 @@ Chef lets you choose your upgrade journey based on your current version of Chef 
 
 See the [Chef Automate 4.x upgrade documentation](https://docs.chef.io/automate/major_upgrade_4.x/) for more information.
 
-## Chef Automate 4.13.535+ (patch)
+## Chef Automate 4.13.552
 
 Release date: December 22, 2026
 
@@ -42,7 +42,6 @@ Release date: December 22, 2026
 
 - Fixed an issue where the `a2ha.rb` workspace configuration parser failed when a TLS certificate subject distinguished name (DN) contained commas inside quoted fields.
 - Fixed an issue during air-gapped upgrades where `chef-server` (`automate-cs-*`) services failed external PostgreSQL authentication with an `invalid_password` error.
-- Fixed an issue with the compliance profiles packaging pipeline to ensure updated profiles are bundled into release artifacts.
 
 ### Security
 
@@ -52,7 +51,7 @@ Release date: December 22, 2026
   - CVE-2026-132779
   - CVE-2026-60005
   - CVE-2026-56434
-- Upgraded Node.js to v24.22.3 and v22.23.5 to address the following CVEs:
+- Upgraded Node.js to v24.22.3 to address the following CVEs:
   - CVE-2026-105481
   - CVE-2026-105482
   - CVE-2026-106069
@@ -72,7 +71,7 @@ Release date: December 22, 2026
   - CVE-2026-123875
   - CVE-2026-123877
   - CVE-2026-126051
-- Upgraded OpenJDK to v17.0.21 and v11.0.33 to address the following CVEs:
+- Upgraded OpenJDK to v17.0.21.1+2 to address the following CVEs:
   - CVE-2026-114939
   - CVE-2026-114940
   - CVE-2026-114941
@@ -82,7 +81,7 @@ Release date: December 22, 2026
   - CVE-2026-114945
   - CVE-2026-114946
   - CVE-2026-114947
-- Upgraded Erlang/OTP to v26.2.5.21 to address the following CVEs:
+- Upgraded Erlang/OTP to v26.2.5.20 to address the following CVEs:
   - CVE-2026-42790
   - CVE-2026-42792
   - CVE-2026-49759
@@ -121,15 +120,15 @@ This release uses:
 
 - Chef Habitat version: 1.6.1243/20241227194506
 - Chef Habitat Builder version: 10717/20250805204117
-- Chef Infra Server version: 15.10.125
-- Chef InSpec version: 5.24.7/20260324170007
+- Chef Infra Server version: 15.10.134
+- Chef InSpec version: 5.24.34
 
 ### Service versions
 
 This release uses:
 
 - Postgres: 13.23.tuxcare.1.0.2
-- OpenSearch: 1.3.20.tuxcare.1.0.4
+- OpenSearch: 1.3.20.tuxcare.1.0.5
 - Nginx: 1.31.10
 - HAProxy: 2.8.16
 
@@ -146,9 +145,9 @@ This release supports the following external Chef products:
 
 This release is built on the following framework versions:
 
-- OpenJDK: 17.0.21 / 11.0.33
-- Node.js: 24.22.3 / 22.23.5
-- Erlang/OTP: 26.2.5.21
+- OpenJDK: 17.0.21.1+2
+- Node.js: 24.22.3
+- Erlang/OTP: 26.2.5.20
 
 ## Chef Automate 4.13.535
 
