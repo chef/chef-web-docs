@@ -1,5 +1,5 @@
 +++
-title = "The Chef way of Linux server compliance"
+title = "The Chef Way of Linux server compliance"
 description = "Keep Linux servers consistent across distributions with Chef Infra Client, then verify packages, users, services, and files with Chef InSpec."
 draft = false
 gh_repo = "chef-web-docs"

@@ -1,5 +1,5 @@
 +++
-title = "The Chef way of Azure compliance"
+title = "The Chef Way of Azure compliance"
 description = "Audit an Azure subscription against a security baseline with Chef InSpec and the Azure resource pack: check storage accounts and network security groups."
 draft = false
 gh_repo = "chef-web-docs"
@@ -495,7 +495,7 @@ The virtual machines inside it are assessed as hosts---see [The Chef way of SSH 
 Chef Automate can also scan Azure virtual machines through an Azure VM node manager, described in the [node integrations documentation](/automate/node_integrations/).
 
 **Check other cloud providers or container platforms.**
-See [The Chef way of AWS compliance](/solutions/compliance/aws_foundations/), [The Chef way of GCP compliance](/solutions/compliance/gcp_foundations/), and [The Chef way of custom compliance checks](/solutions/compliance/custom_compliance_checks/) for the Kubernetes and other resource packs, and how each is added to a profile.
+See [The Chef way of AWS compliance](/solutions/compliance/aws_foundations/), [The Chef Way of GCP compliance](/solutions/compliance/gcp_foundations/), and [The Chef way of custom compliance checks](/solutions/compliance/custom_compliance_checks/) for the Kubernetes and other resource packs, and how each is added to a profile.
 
 ## Related
 

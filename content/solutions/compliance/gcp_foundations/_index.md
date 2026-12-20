@@ -1,5 +1,5 @@
 +++
-title = "The Chef way of GCP compliance"
+title = "The Chef Way of GCP compliance"
 description = "Use Chef InSpec to check GCP project settings, including Cloud Storage access, firewall rules, and IAM permissions."
 draft = false
 gh_repo = "chef-web-docs"
@@ -555,7 +555,7 @@ This profile checks the project's configuration.
 The Compute Engine instances inside it are assessed as hosts---see [The Chef way of SSH compliance](/solutions/compliance/ssh_baseline/) and [Operating Systems](/premium_content/operating_systems/) for the benchmarks Chef publishes.
 
 **Check other cloud providers or container platforms.**
-See [The Chef way of AWS compliance](/solutions/compliance/aws_foundations/), [The Chef way of Azure compliance](/solutions/compliance/azure_foundations/), and [The Chef way of custom compliance checks](/solutions/compliance/custom_compliance_checks/) for the Kubernetes and other resource packs, and how each is added to a profile.
+See [The Chef way of AWS compliance](/solutions/compliance/aws_foundations/), [The Chef Way of Azure compliance](/solutions/compliance/azure_foundations/), and [The Chef way of custom compliance checks](/solutions/compliance/custom_compliance_checks/) for the Kubernetes and other resource packs, and how each is added to a profile.
 
 ## Related
 

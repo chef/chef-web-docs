@@ -43,6 +43,13 @@ Choose the path that matches what you need to do:
 | --- | --- |
 | Learn Chef InSpec with a working example | [The Chef Way of SSH compliance](/solutions/compliance/ssh_baseline/) |
 | Assess the configuration of an AWS account | [The Chef Way of AWS compliance](/solutions/compliance/aws_foundations/) |
+| Assess Linux servers | [The Chef Way of Linux server compliance](/solutions/compliance/linux_server/) |
+| Assess the configuration of an Azure subscription | [The Chef Way of Azure compliance](/solutions/compliance/azure_foundations/) |
+| Assess the configuration of a GCP project | [The Chef Way of GCP compliance](/solutions/compliance/gcp_foundations/) |
+| Assess a Kubernetes cluster | [The Chef Way of Kubernetes compliance](/solutions/compliance/kubernetes/) |
+| Find compliance gaps in a database | [The Chef Way of database compliance](/solutions/compliance/databases/) |
+| Assess virtual machines | [The Chef Way of virtual machine compliance](/solutions/compliance/vm_compliance/) |
+| Assess web servers and middleware | [The Chef Way of web server and middleware compliance](/solutions/compliance/web_servers_middleware/) |
 | Check a requirement that no benchmark covers | [The Chef Way of custom compliance checks](/solutions/compliance/custom_compliance_checks/) |
 | Use a published CIS Benchmark or DISA STIG | [Find your platform](/premium_content/#find-your-platform) |
 | Solve a specific fleet problem | [Common compliance scenarios](#common-compliance-scenarios) |
@@ -103,7 +110,7 @@ If you haven't run Chef InSpec before, start with [The Chef Way of SSH complianc
 
 1. Confirm that the benchmark versions you need are covered in [Operating Systems](/premium_content/operating_systems/).
 1. Get the profiles from [Chef Automate or your monthly delivery email](/premium_content/#get-the-profiles-and-cookbooks).
-1. Run one assessment by hand, so you can read the output and recognize a real finding.
+1. Run one assessment by hand, so you can read the output and recognize a real finding. For a worked example of writing and running Linux checks, see [The Chef Way of Linux server compliance](/solutions/compliance/linux_server/).
 1. Turn on the [Compliance Phase](/client/latest/features/chef_compliance_phase/), so assessment runs with each Chef Infra Client run.
 1. Review results by node, profile, and control in [compliance reporting](/automate/reports/).
 
@@ -128,7 +135,7 @@ See the [Chef InSpec CLI reference](/inspec/latest/reference/cli/).
 
 **The Chef Way:**
 
-1. Check which benchmarks are covered in [Databases](/premium_content/databases/).
+1. Check which benchmarks are covered in [Databases](/premium_content/databases/). For a PostgreSQL walkthrough, see [The Chef Way of database compliance](/solutions/compliance/databases/).
 1. Get the matching profiles from [Chef Automate or your monthly delivery email](/premium_content/#get-the-profiles-and-cookbooks).
 1. Where a requirement depends on data, query the running instance with a resource such as [`postgres_session`](/inspec/latest/resources/core/postgres_session/), [`mysql_session`](/inspec/latest/resources/core/mysql_session/), or [`oracledb_session`](/inspec/latest/resources/core/oracledb_session/).
    These resources need a database account with permission to run the query.
@@ -141,10 +148,10 @@ See the [Chef InSpec CLI reference](/inspec/latest/reference/cli/).
 
 **The Chef Way:**
 
-1. Work through [The Chef Way of AWS compliance](/solutions/compliance/aws_foundations/), which builds and runs an example profile for S3, IAM, and security groups.
+1. For AWS, work through [The Chef Way of AWS compliance](/solutions/compliance/aws_foundations/), which builds and runs an example profile for S3, IAM, and security groups. For Azure and GCP, see [The Chef Way of Azure compliance](/solutions/compliance/azure_foundations/) and [The Chef Way of GCP compliance](/solutions/compliance/gcp_foundations/).
 1. Check whether a published benchmark covers your requirement in [Cloud](/premium_content/cloud/).
-1. Extend the profile to other services with the [AWS resource pack](/inspec/resource_packs/aws/).
-1. Add an AWS API node manager in [node integrations](/automate/node_integrations/), and then create a recurring [scan job](/automate/scan_jobs/) for the account.
+1. For AWS-specific services, extend the profile with the [AWS resource pack](/inspec/resource_packs/aws/).
+1. For recurring AWS account scans, add an AWS API node manager in [node integrations](/automate/node_integrations/), and then create a recurring [scan job](/automate/scan_jobs/).
 1. Assess the servers in the account separately, using the benchmarks in [Operating Systems](/premium_content/operating_systems/).
 
 ### Address controls that keep failing across your fleet
@@ -168,7 +175,7 @@ See the [Chef InSpec CLI reference](/inspec/latest/reference/cli/).
 1. Identify what each class of system needs with [find your platform](/premium_content/#find-your-platform).
 1. For nodes running Chef Infra Client, turn on the [Compliance Phase](/client/latest/features/chef_compliance_phase/).
 1. For cloud accounts and systems without an agent, add [node credentials](/automate/node_credentials/), and then create recurring [scan jobs](/automate/scan_jobs/).
-1. For requirements that need resource packs, such as Kubernetes clusters, see [The Chef Way of custom compliance checks](/solutions/compliance/custom_compliance_checks/).
+1. For Kubernetes clusters, follow [The Chef Way of Kubernetes compliance](/solutions/compliance/kubernetes/).
 1. Send results from each class of system to [compliance reporting](/automate/reports/).
 
 ### Prepare for a compliance assessment

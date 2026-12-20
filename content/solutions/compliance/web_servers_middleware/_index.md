@@ -1,5 +1,5 @@
 +++
-title = "The Chef way of web server and middleware compliance"
+title = "The Chef Way of web server and middleware compliance"
 description = "Use Chef InSpec to assess NGINX and Apache Tomcat configuration, TLS protocols, HTTP security headers, and certificate expiry."
 draft = false
 gh_repo = "chef-web-docs"
@@ -481,7 +481,7 @@ For help filtering and exporting results and accounting for accepted exceptions,
 
 - [Compliance solution overview](/solutions/compliance/)
 - [The Chef way of SSH compliance](/solutions/compliance/ssh_baseline/)
-- [The Chef way of virtual machine compliance](/solutions/compliance/vm_compliance/)
+- [The Chef Way of virtual machine compliance](/solutions/compliance/vm_compliance/)
 - [The Chef way of custom compliance checks](/solutions/compliance/custom_compliance_checks/)
 - [Web server benchmark coverage](/premium_content/web_servers/)
 - [Applications and middleware benchmark coverage](/premium_content/applications_middleware/)

@@ -1,5 +1,5 @@
 +++
-title = "The Chef way of virtual machine compliance"
+title = "The Chef Way of virtual machine compliance"
 description = "Assess virtual machines with Chef InSpec: check the guest operating system, the VM's configuration in the platform that hosts it, and the templates you clone from, then scale the assessment across on-premises and cloud VMs."
 draft = false
 gh_repo = "chef-web-docs"
