@@ -27,7 +27,8 @@ You need:
 - **A Linux server running NGINX, Apache Tomcat, or both**, that you can reach over SSH with an account that can escalate with `sudo`.
   Chef InSpec skips controls for services that are absent.
   For Apache HTTP Server and IIS, see [Adapt the profile to other web servers and middleware](#adapt-the-profile-to-other-web-servers-and-middleware).
-- **An HTTPS listener on the target server** and OpenSSL available on that server for the TLS checks.
+- **An HTTPS listener on the target server**, with OpenSSL and `curl` available on the target.
+  The TLS checks need OpenSSL. The HTTP check needs `curl`.
   For SSH targets, the HTTP check also runs on the target and defaults to `https://localhost/`.
 - **Your installation's paths**: the main NGINX configuration file, the certificate NGINX presents, and the Tomcat `CATALINA_BASE` directory.
   The defaults on this page are `/etc/nginx/nginx.conf`, `/etc/nginx/tls/server.crt`, and `/opt/tomcat`.
