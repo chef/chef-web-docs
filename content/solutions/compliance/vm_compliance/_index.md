@@ -17,7 +17,6 @@ Checking the template before you use it can help you catch problems before they 
 
 In this guide, you'll write a Chef InSpec profile to check a Linux VM for these conditions.
 You'll run it over SSH alongside an operating system benchmark, then use it to test a clone of your template.
-The guide also points to ways to schedule checks across a fleet with Chef Infra Client and Chef Automate.
 
 If you haven't written a Chef InSpec profile before, start with
 [The Chef way of SSH compliance](/solutions/compliance/ssh_baseline/).
