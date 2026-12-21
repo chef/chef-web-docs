@@ -2,8 +2,8 @@ github.com/chef/automate-private/components/docs-chef-io v0.0.0-20260708133628-d
 github.com/chef/automate-private/components/docs-chef-io v0.0.0-20260708133628-d7631f7b3bbc/go.mod h1:Sd4ML6utYSfjuLU4VkHWaX4PFX24JSbm08rrvqOGpe8=
 github.com/chef/chef-docs-theme v0.0.0-20261117132006-c10392cfa95b h1:LwzuRsba5UuEaZ0zw//Yj08D7ihE7cu+xgjIbdXXQAQ=
 github.com/chef/chef-docs-theme v0.0.0-20261117132006-c10392cfa95b/go.mod h1:+Jpnv+LXE6dXu2xDcMzMc0RxRGuCPAoFxq5tJ/X6QpQ=
-github.com/chef/chef-server/docs-chef-io v0.0.0-20260902055333-6a599ba7875b h1:+kAJ0sbriXFamJ+8e/UeBWyU52DG5gnIc6j8Jpgp8HM=
-github.com/chef/chef-server/docs-chef-io v0.0.0-20260902055333-6a599ba7875b/go.mod h1:gMSa25GUHmLimA0gjvRd3hs1buOBqkKPrdHzHvaJauY=
+github.com/chef/chef-server/docs-chef-io v0.0.0-20261221144603-eeadbf83330f h1:OLs1QYIRdZnD+c1Xahaisjw9+lMf4V8rVEWkiEKiJcQ=
+github.com/chef/chef-server/docs-chef-io v0.0.0-20261221144603-eeadbf83330f/go.mod h1:gMSa25GUHmLimA0gjvRd3hs1buOBqkKPrdHzHvaJauY=
 github.com/chef/compliance-profiles/docs-chef-io v0.0.0-20261123053147-87e866516f9d h1:dXVODoWWk6Lr74DvXmFnX+nVyabbKH7UdDuaiWgk1zI=
 github.com/chef/compliance-profiles/docs-chef-io v0.0.0-20261123053147-87e866516f9d/go.mod h1:fsG7S6r66ZW6Af/sqq+OL3WNP+BoO4V1/Evwu98Noig=
 github.com/chef/compliance-remediation-2022/docs-chef-io v0.0.0-20261014115514-0291d51f0b4b h1:iytLd6RWF2Tk1cF3kS2FyCh3FQs4WPHhUH1sLd+36KA=
