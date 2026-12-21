@@ -53,8 +53,9 @@ brings together the Chef products you need to get one job done, from first setup
           </div>
           <h3 class="solution-card-name"><a href="/solutions/compliance/">Chef Compliance</a></h3>
         </div>
-        <p>The Chef Way: write your security and compliance requirements as code, check your systems against
-        them automatically, and fix what's out of line &mdash; wherever those systems live.</p>
+        <p>The Chef Way: write your security and compliance requirements as code, check your systems and
+        cloud accounts against them automatically, harden them, and fix what's out of line &mdash;
+        wherever those systems live.</p>
       </div>
       <div class="card-divider">
         <a href="/solutions/compliance/" aria-hidden="true" tabindex="-1">
@@ -77,23 +78,7 @@ brings together the Chef products you need to get one job done, from first setup
           </h3>
         </div>
         <p>Provision, configure, and converge infrastructure as code across cloud, on-premises,
-        and hybrid environments.</p>
-      </div>
-    </div>
-  </div>
-
-  <div class="cell">
-    <div class="card product-card">
-      <div class="card-section">
-        <div class="solution-card-heading">
-          <div class="product-card-icon" aria-hidden="true">
-            <span class="material-symbols-outlined" translate="no">security</span>
-          </div>
-          <h3 class="solution-card-name">Security
-            <span class="admonition-warning-title solution-card-badge">Coming soon</span>
-          </h3>
-        </div>
-        <p>Harden systems and enforce security baselines across your fleet.</p>
+        hybrid, and air-gapped environments.</p>
       </div>
     </div>
   </div>
@@ -128,38 +113,6 @@ brings together the Chef products you need to get one job done, from first setup
         </div>
         <p>Schedule, monitor, and orchestrate automation jobs at scale across your fleet with
         Chef 360 Platform.</p>
-      </div>
-    </div>
-  </div>
-
-  <div class="cell">
-    <div class="card product-card">
-      <div class="card-section">
-        <div class="solution-card-heading">
-          <div class="product-card-icon" aria-hidden="true">
-            <span class="material-symbols-outlined" translate="no">hub</span>
-          </div>
-          <h3 class="solution-card-name">Hybrid and air-gapped environments
-            <span class="admonition-warning-title solution-card-badge">Coming soon</span>
-          </h3>
-        </div>
-        <p>Manage nodes and run jobs in restricted, disconnected, or air-gapped environments.</p>
-      </div>
-    </div>
-  </div>
-
-  <div class="cell">
-    <div class="card product-card">
-      <div class="card-section">
-        <div class="solution-card-heading">
-          <div class="product-card-icon" aria-hidden="true">
-            <span class="material-symbols-outlined" translate="no">cloud</span>
-          </div>
-          <h3 class="solution-card-name">Cloud automation
-            <span class="admonition-warning-title solution-card-badge">Coming soon</span>
-          </h3>
-        </div>
-        <p>Automate provisioning and compliance across your cloud accounts.</p>
       </div>
     </div>
   </div>
