@@ -29,6 +29,126 @@ Chef lets you choose your upgrade journey based on your current version of Chef 
 
 See the [Chef Automate 4.x upgrade documentation](https://docs.chef.io/automate/major_upgrade_4.x/) for more information.
 
+## Chef Automate 4.13.552
+
+Release date: December 22, 2026
+
+### Improvements
+
+- Updates the PostgreSQL TuxCare build to 13.23.tuxcare.1.0.2.
+- Bundles updated Compliance Remediation and Profiles into Chef Automate.
+
+### Bug fixes
+
+- Fixed an issue where the `a2ha.rb` workspace configuration parser failed when a TLS certificate subject distinguished name (DN) contained commas inside quoted fields.
+- Fixed an issue during air-gapped upgrades where `chef-server` (`automate-cs-*`) services failed external PostgreSQL authentication with an `invalid_password` error.
+
+### Security
+
+#### Security updates
+
+- Upgraded NGINX to v1.31.10 to address the following CVEs:
+  - CVE-2026-132779
+  - CVE-2026-60005
+  - CVE-2026-56434
+- Upgraded Node.js to v24.22.3 to address the following CVEs:
+  - CVE-2026-105481
+  - CVE-2026-105482
+  - CVE-2026-106069
+  - CVE-2026-106072
+  - CVE-2026-106073
+  - CVE-2026-106074
+  - CVE-2026-123829
+  - CVE-2026-123862
+  - CVE-2026-123863
+  - CVE-2026-123864
+  - CVE-2026-123865
+  - CVE-2026-123866
+  - CVE-2026-123867
+  - CVE-2026-123871
+  - CVE-2026-123872
+  - CVE-2026-123874
+  - CVE-2026-123875
+  - CVE-2026-123877
+  - CVE-2026-126051
+- Upgraded OpenJDK to v17.0.21.1+2 to address the following CVEs:
+  - CVE-2026-114939
+  - CVE-2026-114940
+  - CVE-2026-114941
+  - CVE-2026-114942
+  - CVE-2026-114943
+  - CVE-2026-114944
+  - CVE-2026-114945
+  - CVE-2026-114946
+  - CVE-2026-114947
+- Upgraded Erlang/OTP to v26.2.5.20 to address the following CVEs:
+  - CVE-2026-42790
+  - CVE-2026-42792
+  - CVE-2026-49759
+  - CVE-2026-55737
+  - CVE-2026-55951
+  - CVE-2026-55952
+  - CVE-2026-58227
+  - CVE-2026-59250
+  - CVE-2026-59251
+  - CVE-2026-65634
+  - CVE-2026-66357
+  - CVE-2026-66835
+  - CVE-2026-68956
+  - CVE-2026-69664
+  - CVE-2026-70399
+  - CVE-2026-71380
+  - CVE-2026-73270
+  - CVE-2026-73276
+  - CVE-2026-73812
+  - CVE-2026-74835
+  - CVE-2026-75538
+- Upgraded Spring Framework to v5.3.50 to address the following CVEs:
+  - CVE-2026-47886
+  - CVE-2026-47887
+  - CVE-2026-47893
+  - CVE-2026-59280
+  - CVE-2026-59281
+- Upgraded Apache CXF packages to address the following CVEs:
+  - CVE-2026-50623
+  - CVE-2026-50633
+  - CVE-2026-50634
+
+### Chef packaged product versions
+
+This release uses:
+
+- Chef Habitat version: 1.6.1243/20241227194506
+- Chef Habitat Builder version: 10717/20250805204117
+- Chef Infra Server version: 15.10.134
+- Chef InSpec version: 5.24.34
+
+### Service versions
+
+This release uses:
+
+- Postgres: 13.23.tuxcare.1.0.2
+- OpenSearch: 1.3.20.tuxcare.1.0.5
+- Nginx: 1.31.10
+- HAProxy: 2.8.16
+
+### Supported external Chef products
+
+This release supports the following external Chef products:
+
+- Chef Infra Server version: 15.0.9+
+- Chef InSpec version: 4.3.2+
+- Chef Infra Client: 18.0.155+
+- Chef Habitat: 0.81+
+
+### Supported framework versions
+
+This release is built on the following framework versions:
+
+- OpenJDK: 17.0.21.1+2
+- Node.js: 24.22.3
+- Erlang/OTP: 26.2.5.20
+
 ## Chef Automate 4.13.535
 
 Release date: October 22, 2026
