@@ -29,6 +29,7 @@ Chef lets you choose your upgrade journey based on your current version of Chef 
 
 See the [Chef Automate 4.x upgrade documentation](https://docs.chef.io/automate/major_upgrade_4.x/) for more information.
 
+
 ## Chef Automate 4.13.535
 
 Release date: October 22, 2026
