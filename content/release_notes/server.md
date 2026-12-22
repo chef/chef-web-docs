@@ -17,6 +17,7 @@ summary = "Chef Infra Server release notes"
 <!-- cSpell:disable  -->
 <!-- vale off -->
 
+
 ## Chef Infra Server 15.10.125
 
 Release date: August 27, 2026
