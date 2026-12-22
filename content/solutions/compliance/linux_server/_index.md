@@ -1,6 +1,6 @@
 +++
-title = "The Chef Way of Linux server compliance"
-description = "Keep Linux servers consistent across distributions with Chef Infra Client, then verify packages, users, services, and files with Chef InSpec."
+title = "The Chef way of Linux server compliance"
+description = "Use Chef InSpec to verify SSH hardening requirements across Linux servers."
 draft = false
 gh_repo = "chef-web-docs"
 
@@ -8,56 +8,43 @@ gh_repo = "chef-web-docs"
   identifier = "overview/solutions/compliance/linux_server"
   parent = "overview/solutions/compliance"
   title = "Linux server compliance"
-  weight = 11
+  weight = 7
 +++
 
-Linux servers across several distributions need the same packages, users, services, and files.
-Hand-configuration produces snowflake servers: each host drifts a little further from the others, and checking them by hand doesn't scale.
+Checking Linux server security settings by hand gets harder as your fleet grows.
 
-Use Chef Infra Client to describe the configuration you want and converge each server to it.
-Use Chef InSpec to check that the required state is present and report what fails.
-The same recipe and profile can cover multiple distributions when the package and service names match; where they differ, account for those differences in your cookbook.
+Use Chef InSpec to check that each server matches a small, defined baseline.
+In this guide, you'll create and run a profile that assesses that baseline across Linux
+distributions.
 
-## Choose a Linux distribution
+This example checks four SSH hardening requirements. It doesn't assess a full CIS Benchmark or
+DISA STIG.
+For benchmark-specific content, see
+[supported compliance standards and platforms](/solutions/compliance/#supported-compliance-standards-and-platforms).
 
-If you don't already have a platform standard, use **Ubuntu Server 24.04 LTS** for this walkthrough.
-Chef lists Ubuntu 24.04 as validated and supported for Chef Infra Client.
-Canonical lists standard security maintenance through May 2029 and Ubuntu Pro coverage through May 2034.
-Canonical also lists CIS and DISA STIG coverage for 24.04 as achieved.
+This guide assesses existing server state.
+Configure and maintain that state with your organization's existing configuration management
+process.
 
-Ubuntu Server 26.04 LTS is a good choice if you want the newest LTS release and a longer standard support window, through May 2031.
-Its CIS and DISA STIG coverage is listed as planned, so use 24.04 if established coverage for those standards matters to your example.
+## What you'll assess
 
-Choose a RHEL-compatible distribution such as Rocky Linux when it matches your organization's platform standard.
-Chef lists Rocky Linux 9 as supported but untested, and the Rocky Linux project lists security support through May 31, 2032.
-Test your cookbook on the exact distributions and versions you run.
+You'll create a Chef InSpec profile that checks these common benchmark-style requirements on each
+Linux server:
 
-| Distribution | Choose it when |
-| --- | --- |
-| Ubuntu Server 24.04 LTS | You want a broadly validated starting point with established CIS and DISA STIG coverage. |
-| Ubuntu Server 26.04 LTS | You want the latest LTS and a longer standard support window, and can validate your compliance content. |
-| Rocky Linux 9 | Your organization standardizes on a RHEL-compatible distribution and you can test Chef's untested support tier. |
+- Direct SSH login as `root` is disabled.
+- SSH password authentication is disabled.
+- The SSH server allows no more than four authentication attempts per connection.
+- SSH login with an empty password is disabled.
 
-Support and compliance status change.
-Check the [Chef supported platforms](/platforms/), [Ubuntu release cycle](https://ubuntu.com/about/release-cycle), and [Rocky Linux release notes](https://docs.rockylinux.org/9/release_notes/) before choosing a production platform.
-
-## What you'll build
-
-You'll create a cookbook that keeps four things consistent on each Linux server:
-
-- The `nginx` package is installed.
-- A `deploy` user exists with a home directory and a Bash shell.
-- The `nginx` service is enabled and running.
-- A managed file exists with defined content, owner, and permissions.
-
-Then you'll write a Chef InSpec profile that checks those same requirements.
 This example demonstrates configuration consistency; it isn't a complete CIS Benchmark or DISA STIG.
 
 {{< note >}}
 
 **Where the details come from.**
-Chef Infra Client's [package](/client/19/resources/bundled/package/), [user](/client/19/resources/bundled/user/), [service](/client/19/resources/bundled/service/), and [file](/client/19/resources/bundled/file/) resources define the desired state.
 The [Chef InSpec resource reference](/inspec/latest/resources/) documents the checks.
+The profile uses common SSH hardening requirements to demonstrate how benchmark-style controls
+work. Confirm the exact requirements, values, and identifiers in the benchmark your organization
+uses.
 
 {{< /note >}}
 
@@ -65,76 +52,30 @@ The [Chef InSpec resource reference](/inspec/latest/resources/) documents the ch
 
 You need:
 
-- **Chef Workstation**, which includes Chef Infra Client and Chef InSpec.
-  Run `chef --version` and `inspec version` to confirm they're available.
-- **A disposable Linux server** to test on, with network access to its package repositories.
-- **Administrative access** on the server to install packages, create users, and manage services.
+- **Chef Workstation**, which includes Chef InSpec.
+  Run `inspec version` to confirm it's available.
+- **A disposable Ubuntu Server 24.04 LTS server** with OpenSSH Server configured.
 - **SSH access** to the server if you run Chef InSpec from a separate workstation.
+- **Administrative access** on the server to run the assessment with `sudo`.
 
 Test on a non-production server first.
-The example creates a login-capable `deploy` user; adapt its shell, access, and authentication to your organization's requirements before using a recipe in production.
+Adapt the SSH assertions to your organization's approved benchmark and operational requirements.
 
-## Create a cookbook
+The target server must already have the following state:
 
-Generate a Chef Infra repository and go to its example cookbook:
+- `PermitRootLogin` is set to `no`.
+- `PasswordAuthentication` is set to `no`.
+- `MaxAuthTries` is no greater than `4`.
+- `PermitEmptyPasswords` is set to `no`.
 
-```shell
-chef generate repo linux-compliance
-cd linux-compliance/cookbooks/example
-```
+This guide doesn't configure those items.
+Use your existing configuration management process to prepare the target.
 
-Replace `recipes/default.rb` with the following recipe:
+## Step 1: Write the compliance checks
 
-```ruby
-apt_update 'update' if platform_family?('debian')
-
-package 'nginx'
-
-user 'deploy' do
-  comment 'Managed by Chef Infra'
-  home '/home/deploy'
-  manage_home true
-  shell '/bin/bash'
-end
-
-file '/etc/profile.d/chef-baseline.sh' do
-  content "export CHEF_BASELINE='managed'\n"
-  owner 'root'
-  group 'root'
-  mode '0644'
-end
-
-service 'nginx' do
-  action [:enable, :start]
-end
-```
-
-The `apt_update` resource refreshes the package index on Debian-based systems so the `nginx` package can be found and installed.
-
-The `package` resource selects a package provider for the platform, so the recipe doesn't need separate `apt`, `dnf`, or `zypper` commands.
-Provider selection doesn't make different package names equivalent: if a distribution uses a different name for a package or service, map that name in your cookbook.
-
-The file resource writes the same content and permissions on every server.
-The service resource enables NGINX at boot and starts it now.
-On the next run, Chef Infra Client checks the current state and changes only what doesn't match.
-
-## Converge a test server
-
-From the directory that contains `cookbooks/`, run the recipe locally on the test server:
+Create a Chef InSpec profile:
 
 ```shell
-sudo chef-client --local-mode --override-runlist example
-```
-
-The run installs NGINX, creates or updates the `deploy` account, writes the managed file, and starts and enables the service.
-Run the command again: when the server already matches the recipe, Chef Infra Client makes no changes.
-
-## Write the compliance checks
-
-Create a Chef InSpec profile in the repository root:
-
-```shell
-cd ../..
 inspec init profile linux-server-baseline
 ```
 
@@ -148,39 +89,63 @@ supports:
 Replace the generated example control with `linux-server-baseline/controls/linux.rb`:
 
 ```ruby
-control 'linux-server-01' do
+control 'linux-ssh-01' do
   impact 'high'
-  title 'Required server configuration is present'
-  desc 'Linux servers must have the managed package, account, service, and file.'
-  tag 'linux', 'configuration'
+  title 'Disable direct root login over SSH'
+  desc 'The SSH server must not allow direct login as root.'
+  tag 'linux', 'ssh'
 
-  describe package('nginx') do
-    it { should be_installed }
+  describe sshd_config do
+    its('PermitRootLogin') { should cmp 'no' }
   end
+end
 
-  describe user('deploy') do
-    it { should exist }
-    its('shell') { should eq '/bin/bash' }
+control 'linux-ssh-02' do
+  impact 'high'
+  title 'Disable SSH password authentication'
+  desc 'The SSH server must require an authentication method other than passwords.'
+  tag 'linux', 'ssh'
+
+  describe sshd_config do
+    its('PasswordAuthentication') { should cmp 'no' }
   end
+end
 
-  describe service('nginx') do
-    it { should be_enabled }
-    it { should be_running }
+control 'linux-ssh-03' do
+  impact 'medium'
+  title 'Limit SSH authentication attempts'
+  desc 'The SSH server must allow no more than four authentication attempts per connection.'
+  tag 'linux', 'ssh'
+
+  describe sshd_config do
+    its('MaxAuthTries') { should cmp <= 4 }
   end
+end
 
-  describe file('/etc/profile.d/chef-baseline.sh') do
-    it { should exist }
-    its('owner') { should eq 'root' }
-    its('mode') { should cmp '0644' }
-    its('content') { should include "CHEF_BASELINE='managed'" }
+control 'linux-ssh-04' do
+  impact 'high'
+  title 'Disable empty SSH passwords'
+  desc 'The SSH server must not allow login with an empty password.'
+  tag 'linux', 'ssh'
+
+  describe sshd_config do
+    its('PermitEmptyPasswords') { should cmp 'no' }
   end
 end
 ```
 
 The `supports` entry lets Chef InSpec run the profile against Linux targets.
-The control checks the package, account, service, and file independently, so the report identifies which part of the desired state is missing.
+Each control checks one requirement, so the report and any waiver identify that requirement
+independently.
 
-## Run the assessment
+## Step 2: Run the assessment and read the results
+
+Confirm the Chef InSpec version you use for the assessment:
+
+```console
+$ inspec version
+5.24.7
+```
 
 Check the profile before running it:
 
@@ -188,7 +153,8 @@ Check the profile before running it:
 inspec check linux-server-baseline
 ```
 
-To assess the server from your workstation over SSH, replace the placeholders with your SSH username and server address:
+To assess the server from your workstation over SSH, replace the placeholders with your SSH
+username and server address:
 
 ```shell
 inspec exec linux-server-baseline \
@@ -197,13 +163,115 @@ inspec exec linux-server-baseline \
 ```
 
 Chef InSpec reports a pass or failure for each assertion.
-If an assertion fails, compare the result with your intended standard, converge the server with Chef Infra Client, and run the profile again.
+If an assertion fails, compare the result with your intended standard, correct the server state
+with your existing configuration management process, and run the profile again.
 
-## Apply the pattern across your fleet
+The following output was captured with Chef InSpec 5.24.7.
+Three controls pass, and the direct root-login control fails:
 
-Keep the cookbook and profile in version control.
-Test cookbook changes on each supported distribution you run, especially where package names, service names, file locations, or account policies differ.
-Roll changes out in stages, then run the InSpec profile to confirm each group of servers matches the baseline.
+```text
+Profile:   Linux server baseline (linux-server-baseline)
+Version:   0.1.0
+Target:    ssh://admin@web01.example.com
 
-For ongoing assessments of Chef-managed nodes, add the profile to the [Chef Infra Client Compliance Phase](/client/latest/features/chef_compliance_phase/) and review results in [Chef Automate](/automate/).
-Use a CIS or DISA STIG profile when you need to assess a published benchmark; this custom profile checks only the four requirements in this walkthrough.
+  ×  linux-ssh-01: Disable direct root login over SSH
+     ×  SSHD Configuration PermitRootLogin is expected to cmp == "no"
+
+     expected: no
+          got:
+
+     (compared using `cmp` matcher)
+
+  ✔  linux-ssh-02: Disable SSH password authentication
+     ✔  SSHD Configuration PasswordAuthentication is expected to cmp == "no"
+  ✔  linux-ssh-03: Limit SSH authentication attempts
+     ✔  SSHD Configuration MaxAuthTries is expected to cmp <= 4
+  ✔  linux-ssh-04: Disable empty SSH passwords
+     ✔  SSHD Configuration PermitEmptyPasswords is expected to cmp == "no"
+
+Profile Summary: 3 successful controls, 1 control failure, 0 controls skipped
+Test Summary: 3 successful, 1 failure, 0 skipped
+```
+
+In this example, `PermitRootLogin` isn't explicitly set.
+The empty `got:` value means Chef InSpec didn't find the setting in the effective configuration.
+
+## Step 3: Fix the finding and reassess
+
+Add this setting to `/etc/ssh/sshd_config` or an approved file in
+`/etc/ssh/sshd_config.d/`:
+
+```text
+PermitRootLogin no
+```
+
+Validate the OpenSSH configuration before you reload the service.
+If the configuration is valid, reload SSH:
+
+```shell
+sudo sshd -t
+sudo systemctl reload sshd
+```
+
+{{< note >}}
+
+Keep a second SSH session open while you change the configuration.
+The open session gives you a way back if the change prevents new SSH connections.
+
+{{< /note >}}
+
+Run the same assessment again:
+
+```shell
+inspec exec linux-server-baseline \
+  --target ssh://<USER>@<SERVER> \
+  --sudo
+```
+
+The rerun shows that the fix resolved the finding:
+
+```text
+  ✔  linux-ssh-01: Disable direct root login over SSH
+     ✔  SSHD Configuration PermitRootLogin is expected to cmp == "no"
+  ✔  linux-ssh-02: Disable SSH password authentication
+     ✔  SSHD Configuration PasswordAuthentication is expected to cmp == "no"
+  ✔  linux-ssh-03: Limit SSH authentication attempts
+     ✔  SSHD Configuration MaxAuthTries is expected to cmp <= 4
+  ✔  linux-ssh-04: Disable empty SSH passwords
+     ✔  SSHD Configuration PermitEmptyPasswords is expected to cmp == "no"
+
+Profile Summary: 4 successful controls, 0 control failures, 0 controls skipped
+Test Summary: 4 successful, 0 failures, 0 skipped
+```
+
+## Step 4: Save assessment evidence
+
+To keep a machine-readable report, select the CLI and JSON reporters:
+
+```shell
+inspec exec linux-server-baseline \
+  --target ssh://<USER>@<SERVER> \
+  --sudo \
+  --reporter cli json:linux-server-results.json
+```
+
+The JSON file records each control and assertion result, including failures.
+Chef InSpec exits with `100` when a run completes with failed tests; the report still contains
+the results. Treat usage, license, or authentication errors as a broken run, not as findings.
+
+## Step 5: Handle an accepted exception
+
+Use a waiver only when an approved exception applies to one entire control.
+For the waiver file, command, output, and expiration behavior, follow
+[Waive an exception you've accepted in the SSH compliance guide](/solutions/compliance/ssh_baseline/#step-7-waive-an-exception-youve-accepted).
+Because this profile uses one control per requirement, use the affected control ID, such as
+`linux-ssh-01`, in your waiver file.
+
+## Next steps
+
+For ongoing assessments of Chef-managed nodes, add the profile to
+[Chef Infra Client Compliance Phase](/client/latest/features/chef_compliance_phase/).
+
+To assess published benchmarks, see the CIS Benchmark and DISA STIG coverage in
+[Operating Systems](/premium_content/operating_systems/).
+This custom profile checks only the four SSH requirements in this walkthrough.
