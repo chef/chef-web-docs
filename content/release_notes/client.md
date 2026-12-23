@@ -362,6 +362,58 @@ Release date: February 5, 2026
 - This release doesn't support FIPS Mode.
 - The chef_client_systemd_timer resource doesn't work with SELinux.
 
+## Chef Infra Client 18.12.1
+
+Release date: December 22, 2026
+
+### Improvements
+
+- The cookbook manifest now caches relative directory lookups, which reduces repeated work when Chef Infra Client builds a cookbook manifest. Thanks [@dafyddcrosby](https://github.com/dafyddcrosby)! ([#16215](https://github.com/chef/chef/pull/16215))
+- The `apt_repository` resource has a new `cache_rebuild_ignore_failure` property that controls whether a failed apt cache rebuild fails the Chef Infra Client run. The default behavior of ignoring failures is unchanged. Thanks [@fretb](https://github.com/fretb)! ([#16494](https://github.com/chef/chef/pull/16494))
+- The `chocolatey_installer` resource can now recover an existing Chocolatey installation whose package registration is missing. It uses an available `.nupkg` only when its version matches the installed Chocolatey version, and otherwise fails with actionable guidance. It also improves PowerShell quoting, no longer logs custom download URLs, and strengthens archive extraction path checks. ([#16523](https://github.com/chef/chef/pull/16523), [#16556](https://github.com/chef/chef/pull/16556))
+
+### Bug fixes
+
+- The `chocolatey_installer` resource now installs Chocolatey correctly when `download_url` points to a `.nupkg` file, including in air-gapped environments. ([#16206](https://github.com/chef/chef/pull/16206), [#16209](https://github.com/chef/chef/pull/16209))
+- The `chocolatey_installer` resource now registers Chocolatey as an installed package after installing from a `.nupkg` file, so packages that depend on `chocolatey` install correctly. ([#16490](https://github.com/chef/chef/pull/16490))
+- The `chocolatey_installer` resource now extracts `.nupkg` files with .NET `ZipFile` instead of `Expand-Archive`, which fails when PowerShell resolves to the PowerShell 7 Archive module. ([#16517](https://github.com/chef/chef/pull/16517))
+- Setting `sensitive true` on a `dsc_resource` no longer raises `ArgumentError: wrong number of arguments (given 1, expected 2)` at the end of a converge. ([#16391](https://github.com/chef/chef/pull/16391))
+- The `chef_client_systemd_timer` resource now honors the `user` property when it generates the service unit. Thanks [@decoyjoe](https://github.com/decoyjoe)! ([#16495](https://github.com/chef/chef/pull/16495))
+- The `homebrew_tap` resource now trusts the Homebrew tap before tapping it. ([#16373](https://github.com/chef/chef/pull/16373))
+- The `homebrew_cask` resource no longer passes `login true`, which caused a Homebrew `SecurityError` related to setgid. ([#16393](https://github.com/chef/chef/pull/16393))
+- Removed noisy "no key detected" log output from the authenticator, which ran hundreds of times per client run. ([#16361](https://github.com/chef/chef/pull/16361), [#16464](https://github.com/chef/chef/pull/16464))
+
+### Security
+
+- Updated rack from 3.2.6 to 3.2.9 and rubyzip from 2.4.1 to 3.7.1 to address reported security advisories. Also updated chef-winrm-fs from 1.4.2 to 1.4.4 so that it accepts the fixed rubyzip version. ([#16633](https://github.com/chef/chef/pull/16633))
+- Updated the zlib gem to 3.2.3 to address CVE-2026-27820. ([#16236](https://github.com/chef/chef/pull/16236))
+- Updated the erb gem to 4.0.4.1 to address CVE-2026-41316. ([#16237](https://github.com/chef/chef/pull/16237))
+- Removed MSYS2 curl and libcurl from the Windows package to address CVE-2026-10536. ([#16515](https://github.com/chef/chef/pull/16515))
+- Removed MSYS2 brotli from the Windows package to address CVE-2026-111497. ([#16525](https://github.com/chef/chef/pull/16525))
+
+### Packaging
+
+- Updated the omnibus submodule to include the license_scout 1.4.4 update and later omnibus configuration changes. ([#16256](https://github.com/chef/chef/pull/16256), [#16308](https://github.com/chef/chef/pull/16308), [#16315](https://github.com/chef/chef/pull/16315))
+- Fixed the Habitat build for Chef Infra Client 18. ([#16198](https://github.com/chef/chef/pull/16198))
+
+### Dependency updates
+
+- Updated chef-powershell from 18.6.6 to 18.7.3. ([#16629](https://github.com/chef/chef/pull/16629))
+- Updated the ffi requirement from `<= 1.16.3` to `< 1.18.0` and excluded ffi-yajl 3.0.0. ([#16284](https://github.com/chef/chef/pull/16284))
+- Restored the Knife net-ssh requirement to `>= 5.1, < 8`. ([#16531](https://github.com/chef/chef/pull/16531))
+- Updated corefoundation from 0.3.13 to 0.3.19. ([#16166](https://github.com/chef/chef/pull/16166))
+- Updated concurrent-ruby from 1.3.7 to 1.3.8. ([#16214](https://github.com/chef/chef/pull/16214))
+- Updated win32-service from 2.3.2 to 2.4.0. ([#16288](https://github.com/chef/chef/pull/16288))
+- Updated mixlib-archive from 1.3.3 to 1.3.6. ([#16388](https://github.com/chef/chef/pull/16388))
+- Updated uri from 1.1.1 to 1.1.2. ([#16423](https://github.com/chef/chef/pull/16423))
+- Updated zlib from 3.2.3 to 3.3.0. ([#16424](https://github.com/chef/chef/pull/16424), [#16572](https://github.com/chef/chef/pull/16572))
+- Updated webmock from 3.26.2 to 3.36.0. ([#16434](https://github.com/chef/chef/pull/16434), [#16552](https://github.com/chef/chef/pull/16552))
+- Updated net-sftp from 4.0.0 to 4.2.0. ([#16461](https://github.com/chef/chef/pull/16461), [#16568](https://github.com/chef/chef/pull/16568))
+- Updated addressable from 2.9.0 to 2.9.2. ([#16467](https://github.com/chef/chef/pull/16467))
+- Updated win32-certstore from 0.6.16 to 0.6.22. ([#16474](https://github.com/chef/chef/pull/16474))
+- Updated net-ssh from 7.3.8 to 7.3.10. ([#16484](https://github.com/chef/chef/pull/16484))
+- Updated chef-vault from 4.2.12 to 4.2.16. ([#16530](https://github.com/chef/chef/pull/16530))
+
 ## Chef Infra Client 18.11.11
 
 Release date: July 13, 2026
