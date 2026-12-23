@@ -41,6 +41,7 @@ flagWords:
 # GitHub product terminology used in the Compliance solution pages.
 words:
 # Package tokens used in Chef 360 release notes.
+- sharded
 - libaprutil
 - CODEOWNERS
 - ruleset
