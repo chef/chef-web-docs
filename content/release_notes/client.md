@@ -364,7 +364,7 @@ Release date: February 5, 2026
 
 ## Chef Infra Client 18.12.1
 
-Release date: December 22, 2026
+Release date: December 28, 2026
 
 ### Improvements
 
