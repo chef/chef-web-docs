@@ -1,6 +1,6 @@
 +++
 title = "The Chef way of Kubernetes configuration management"
-description = "Configure the Linux nodes that run Kubernetes with Chef: write the node settings and the kubelet configuration as code, converge nodes on a schedule, correct drift, and roll changes out one node pool at a time."
+description = "Configure the Linux nodes that run Kubernetes with Chef: write the node settings and the kubelet configuration as code, correct drift, and give each node pool its own values."
 draft = false
 gh_repo = "chef-web-docs"
 
@@ -8,108 +8,46 @@ gh_repo = "chef-web-docs"
   identifier = "overview/solutions/infra_management/kubernetes_config"
   parent = "overview/solutions/infra_management"
   title = "Kubernetes configuration management"
-  weight = 10
+  weight = 15
 +++
 
-<!-- cspell:ignore dropin uncordon daemonsets -->
+<!-- cspell:ignore dropin uncordon daemonsets configz kubeadm -->
 
-A Kubernetes cluster is only as consistent as the machines under it.
-Every node needs the right kernel settings, the right container runtime settings, and the right kubelet configuration.
-When those are set by hand, two nodes in the same pool end up different.
-A setting is changed during an incident and never changed back.
-A node that was built last year doesn't match the one you built last week, and the difference only shows up as a pod that behaves oddly on one node.
+Worker nodes in the same pool should behave the same, and they rarely stay that way when people configure them by hand.
+Someone raises the kubelet's `maxPods` on one node during an incident and never lowers it, so that node accepts more pods than its neighbors.
+A node built last year still has the kernel and kubelet settings from a runbook that has changed since, and the difference only shows up as a pod that behaves oddly on one node.
 
-You need one reviewed definition of what a node should look like, and a way to keep every node matching it.
-Chef does this by letting you describe the node's configuration as code, and by running an agent, Chef Infra Client, on each node that makes the node match that code, again and again.
-The agent changes only what has drifted, so a hand-made change doesn't survive for long, and every change is reported.
+You need one reviewed definition of how a node is configured, and a way to make every node match it.
+With Chef, you write that definition as a cookbook.
+Chef Infra Client runs on each node, compares the node with the cookbook, and changes only what's different.
+A setting that someone edited by hand is put back at the next run, and the run reports what it changed.
 
-This page covers the node layer: the Linux hosts that run the kubelet and the container runtime.
-It's honest about the rest: Chef doesn't manage Kubernetes objects such as Deployments or Helm charts.
-See [Where Chef fits](#where-chef-fits).
-
-## Who this page is for
-
-**If you're accountable for the outcome**, such as a platform or infrastructure owner, read this section and [Where Chef fits](#where-chef-fits).
-You'll learn what Chef gives you for the machines under a cluster, what it doesn't, and where the risks are when you change a running cluster.
-
-**If you run the cluster nodes**, work through the rest of the page.
-It builds a small cookbook that sets a kernel parameter and writes a kubelet configuration file, converges a node, shows a manual change being corrected, sets different values for different node pools, and tests the result.
-If you haven't used Chef before, you don't need to read anything else first.
-
-{{< note >}}
-
-In this page, a node is a machine that runs Kubernetes workloads, and it's also a node that Chef Infra Client manages.
-They're the same machine, so the page uses the one word.
-
-{{< /note >}}
-
-### What you get
-
-- **Consistency across a pool.** Every node in a pool is built from the same code, so two nodes can't quietly diverge.
-- **Drift correction.** A change made by hand is reverted at the next run, and the run reports what it changed.
-- **Different values where you need them.** Node pools can differ, such as a higher pod limit for large machines, without copying the cookbook.
-- **Controlled change.** A change is tested on a workstation, promoted through groups of nodes, and rolled out a group at a time.
-- **A record.** Each run reports which resources it changed, so you can see when a node's configuration changed.
-
-### What you don't get
-
-Chef Infra Client configures the machine.
-It doesn't create the cluster, join nodes to it, or manage Kubernetes API objects.
-It doesn't cordon, drain, or reschedule anything, so you plan those steps yourself.
-A node is in a known state only for the settings you wrote code for, and only as of its last successful run.
-
-## Where Chef fits
-
-Kubernetes configuration spans several layers.
-Chef covers the first one, and the rest of the Chef platform helps you check the cluster.
-
-| Layer | What it means | Chef piece | On this page |
-| --- | --- | --- | --- |
-| Cluster nodes | The Linux hosts: kernel parameters, packages, and the files the kubelet and the container runtime read | [Chef Infra Client](/client/latest/) resources such as `sysctl`, `template`, and `service` | Yes |
-| Cluster and workload objects | Deployments, ConfigMaps, network policies, Helm charts, and cluster add-ons | Not a Chef Infra Client feature. Use Kubernetes tooling | No |
-| Cluster assessment | Checking that a running cluster meets your requirements | [Chef InSpec](/inspec/latest/) and the [Kubernetes resource pack](/inspec/resource_packs/k8s/) | See [Containers / Kubernetes compliance](/solutions/compliance/containers_kubernetes/) |
-| Chef 360 Platform | The Chef platform, which runs on Kubernetes | [Chef 360 Platform](/360/latest/) | See [Chef 360 runs on Kubernetes](#chef-360-runs-on-kubernetes) |
-
-Chef doesn't ship resources for kubectl, kubeadm, Helm, or Kubernetes API objects, so this page doesn't use any.
-For the cluster and workload layers, keep using the Kubernetes tools you already use, and use Chef to keep the nodes under them consistent.
-
-The pieces that make up the Chef way for the node layer:
-
-| Idea | What it means | Chef piece |
-| --- | --- | --- |
-| Describe the state you want | You write what a node should look like, not the steps to get there. A `sysctl` resource says a kernel parameter should have a value, and Chef works out how. | Chef Infra cookbooks, recipes, and resources |
-| Converge, don't script | An agent on each node compares the node with the code and changes only what doesn't match. Running it twice changes nothing the second time. | Chef Infra Client |
-| Keep the code in one place | Nodes ask a central service for the cookbooks and policy that apply to them. | Chef Declarative State Management (DSM) in [Chef 360 Platform](/360/latest/), the direct replacement for Chef Infra Server |
-| Test before you ship, and roll out in groups | You test on a workstation first, then promote the same code through groups of nodes. | [Chef Workstation](/workstation/latest/) and [Policyfiles](/policyfile/) |
-
-## What you'll build
-
-A Chef Infra cookbook, `k8s_node_baseline`, that does two things on a Kubernetes node:
-
-- Turns on IPv4 forwarding with the `sysctl` resource. The Kubernetes documentation notes that the Linux kernel doesn't forward IPv4 packets between interfaces by default, and that some cluster networking implementations expect the administrator to turn it on.
-- Writes a kubelet configuration drop-in file that sets the cgroup driver, the pod limit, and the eviction thresholds.
-
-It's a small stand-in for real work: the same pattern applies to any other kernel parameter, kernel module, or configuration file that your container runtime or network plugin documents.
-You'll run it on a Linux test machine, change the file by hand, and watch Chef correct it.
-Then the page shows how the same cookbook serves different node pools and how it reaches many nodes.
+This page builds a small cookbook, `k8s_node_baseline`, that turns on IPv4 forwarding and manages the kubelet's `maxPods`, cgroup driver, and eviction thresholds in a drop-in configuration file.
+You'll converge a node, check what the kubelet reports, correct a hand-made change, and give a pool of larger nodes a different pod limit.
+The cookbook configures the node, not the cluster.
+It doesn't create or join nodes, and it doesn't manage Deployments, namespaces, or other Kubernetes objects.
 
 ## Before you begin
 
 You need:
 
-- [Chef Workstation](/workstation/latest/install/) on the machine where you write and test code.
-  It includes the `chef` and `chef-client` commands and the testing tools.
-- A Linux test machine, such as a disposable virtual machine or container, where you can run commands as `root`.
-  The `sysctl` resource is for Linux, and the example writes files under `/etc`, so don't run it on a node that's part of a real cluster.
-- A Progress Chef license, for bootstrapping nodes and for commercial downloads.
-  Chef Infra Client might ask you to accept the license terms the first time you run it.
+- A workstation with [Chef Workstation](/workstation/latest/install/), where you write the cookbook.
+  It includes the `chef` command.
+- A Linux node of a disposable test cluster, where you can run commands as `root`, with [Chef Infra Client 19](/client/latest/install/) installed and licensed.
+  See [Apply a license in Chef Infra Client](/client/latest/license/) for the license steps.
+  The example writes files under `/etc` and restarts the kubelet, so don't run it on a node that's part of a real cluster.
+- `kubectl` access to that cluster, and [`jq`](https://jqlang.github.io/jq/), to check what the kubelet is running.
+- A kubelet that reads a drop-in configuration directory.
+  The Kubernetes documentation describes the drop-in directory for Kubernetes v1.28 and later, and says that v1.28 and v1.29 need an extra environment variable.
+  See [Set kubelet parameters with a configuration file](https://kubernetes.io/docs/tasks/administer-cluster/kubelet-config-file/).
 
-The output on this page comes from Chef Infra Client 18.10 running on an Ubuntu 24.04 container.
-Output from a later release might differ slightly.
+The output on this page comes from Chef Infra Client 19.4.46 on a Debian 13 worker node in a kind cluster that runs Kubernetes v1.37.0.
+The `chef` commands ran in Chef Workstation 25.14.2.
+Output from a later release or another distribution can differ.
 
 ## Write the cookbook
 
-To create a cookbook that describes your node configuration, follow these steps:
+To create a cookbook that manages your node configuration, follow these steps on your workstation:
 
 1. Create a repository and a cookbook inside it:
 
@@ -119,8 +57,8 @@ To create a cookbook that describes your node configuration, follow these steps:
    chef generate cookbook cookbooks/k8s_node_baseline
    ```
 
-   The cookbook contains a `recipes/default.rb` for your recipe, a `metadata.rb`, a `Policyfile.rb`, a `kitchen.yml` for testing, and a `test` directory.
-   See [cookbooks](/client/latest/cookbooks/) for what each part is for.
+   You'll edit `recipes/default.rb` and add an `attributes` directory and a `templates` directory.
+   See [cookbooks](/client/latest/cookbooks/) for what each part of a cookbook is for.
 
 1. Create `cookbooks/k8s_node_baseline/attributes/default.rb`:
 
@@ -129,7 +67,7 @@ To create a cookbook that describes your node configuration, follow these steps:
    default['k8s_node_baseline']['cgroup_driver'] = 'systemd'
    default['k8s_node_baseline']['max_pods'] = 110
 
-   # Set every threshold. Setting only one resets the others to zero.
+   # Set every threshold. Setting only one leaves the others unset.
    default['k8s_node_baseline']['eviction_hard'] = {
      'memory.available' => '100Mi',
      'nodefs.available' => '10%',
@@ -143,9 +81,13 @@ To create a cookbook that describes your node configuration, follow these steps:
    ```
 
    An attribute holds a value that changes between nodes or node pools, so the recipe doesn't have to.
-   The comment about thresholds comes from the Kubernetes documentation: if you change one `evictionHard` value and don't set the others, the others don't keep their defaults.
+   The Kubernetes documentation says that if you change one `evictionHard` value and don't set the others, the others don't keep their defaults.
    The `restart_kubelet` attribute is off by default, because restarting the kubelet on a running node needs planning.
-   See [Roll changes out safely](#roll-changes-out-safely).
+   See [Make the kubelet use a change](#make-the-kubelet-use-a-change).
+
+   Set `cgroup_driver` to the value your nodes already use, and make sure the container runtime uses the same one.
+   The Kubernetes documentation calls changing the cgroup driver of a node that has joined a cluster a sensitive operation.
+   See [cgroup drivers](https://kubernetes.io/docs/setup/production-environment/container-runtimes/#cgroup-drivers).
 
 1. Create `cookbooks/k8s_node_baseline/templates/kubelet-dropin.conf.erb`:
 
@@ -161,12 +103,10 @@ To create a cookbook that describes your node configuration, follow these steps:
    <% end -%>
    ```
 
-   This is a kubelet configuration drop-in file.
-   The Kubernetes documentation describes a drop-in directory that the kubelet reads in alphanumeric order, and says a drop-in file's name must end in `.conf` and that it must include `apiVersion` and `kind`.
-   Using a drop-in means Chef owns one small file and doesn't overwrite the kubelet's main configuration file.
-   The kubelet reads the directory only if you start it with `--config-dir`, so check how your nodes start the kubelet.
-   Kubernetes lets you choose the cgroup driver, and says that the kubelet and the container runtime must use the same one.
-   See [Where the settings come from](#where-the-settings-come-from).
+   This is a kubelet drop-in file.
+   The kubelet reads the files in its drop-in directory in alphanumeric order.
+   A file name must end in `.conf`, and the file must include `apiVersion` and `kind`.
+   Chef owns one small file and leaves the kubelet's main configuration file alone.
 
 1. Replace `cookbooks/k8s_node_baseline/recipes/default.rb` with:
 
@@ -198,84 +138,119 @@ To create a cookbook that describes your node configuration, follow these steps:
    end
    ```
 
-   Each block is a [resource](/client/latest/resources/bundled/).
-   [`sysctl`](/client/latest/resources/bundled/sysctl/) sets a kernel parameter and writes it to a file in the `sysctl.d` directory.
-   [`directory`](/client/latest/resources/bundled/directory/) and [`template`](/client/latest/resources/bundled/template/) state what should exist and what it should contain.
+   Each block is a [resource](/client/latest/resources/bundled/) that states what should be true.
+   [`sysctl`](/client/latest/resources/bundled/sysctl/) sets a kernel parameter and writes it to a file in `/etc/sysctl.d`.
+   The Kubernetes documentation says the Linux kernel doesn't route IPv4 packets between interfaces by default, and that some cluster networking implementations expect you to turn it on.
+   [`directory`](/client/latest/resources/bundled/directory/) and [`template`](/client/latest/resources/bundled/template/) create the drop-in directory and the file in it.
    The [`service`](/client/latest/resources/bundled/service/) resource does nothing on its own (`action :nothing`).
-   It exists so that the template can ask for a restart when you've turned `restart_kubelet` on.
-   The resources state what should be true and don't say how to do it, because Chef Infra Client works that out for the platform it's running on.
-
-### Where the settings come from
-
-The values in the cookbook come from the Kubernetes documentation, not from Chef, so check them against the Kubernetes version you run:
-
-- [Container runtimes](https://kubernetes.io/docs/setup/production-environment/container-runtimes/) covers IPv4 forwarding, the `cgroupDriver` option, and the `SystemdCgroup` setting for containerd.
-- [Set kubelet parameters with a configuration file](https://kubernetes.io/docs/tasks/administer-cluster/kubelet-config-file/) covers the configuration file, the `--config-dir` drop-in directory, and the `evictionHard` behavior.
-
-The Kubernetes documentation says the configuration file is the recommended way to set kubelet parameters, because it simplifies node deployment and configuration management.
-That's the property Chef builds on: the settings are in a file, so Chef can own the file.
-
-Your container runtime has its own configuration file, such as containerd's `/etc/containerd/config.toml`.
-If you set the kubelet's cgroup driver, set the runtime's to match.
-You can manage that file with the `template` or `file` resource in the same way.
-This page doesn't show it, because the file's contents depend on the runtime and its version.
+   It exists so that the template can ask for a restart when you turn on `restart_kubelet`.
 
 ## Converge a node and correct drift
 
-To see Chef Infra Client apply the cookbook and then undo a manual change, follow these steps on your Linux test machine:
+Copy the `chef-repo` directory to the node.
+To see Chef Infra Client apply the cookbook and then undo a manual change, follow these steps from the `chef-repo` directory on the node:
 
-1. Run the recipe in local mode, which runs a lightweight Chef Infra Server on the machine for the length of the run:
+1. Run the recipe in local mode, which runs the cookbook from your repository without a Chef server:
 
    ```shell
    chef-client -z -o 'recipe[k8s_node_baseline]'
    ```
 
-   Accept the license prompt if you see one.
-   On a new node, each resource is created:
+   The `-o` option runs only that recipe and doesn't save the node, which is why the run warns that it skipped the final node save.
+   On a new node, Chef Infra Client sets the kernel parameter and creates the directory and the file:
 
    ```text
    Converging 4 resources
    Recipe: k8s_node_baseline::default
      * sysctl[net.ipv4.ip_forward] action apply
+       * directory[/etc/sysctl.d] action create (up to date)
        * file[/etc/sysctl.d/99-chef-net.ipv4.ip_forward.conf] action create
          - create new file /etc/sysctl.d/99-chef-net.ipv4.ip_forward.conf
+         - update content in file /etc/sysctl.d/99-chef-net.ipv4.ip_forward.conf from none to e2c2ac
+         --- /etc/sysctl.d/99-chef-net.ipv4.ip_forward.conf	2026-12-29 09:44:31.037728008 +0000
+         +++ /etc/sysctl.d/.chef-99-chef-net20261229-4726-1642e8.ipv4.ip_forward.conf	2026-12-29 09:44:31.037728008 +0000
+         @@ -0,0 +1 @@
+         +net.ipv4.ip_forward = 1
        * execute[Load sysctl values] action run
-         - execute sysctl -p
+         - execute sysctl --system
+       - create net.ipv4.ip_forward
+       -   set value    to "1"
+       -   set conf_dir to "/etc/sysctl.d" (default value)
      * directory[/etc/kubernetes/kubelet.conf.d] action create
        - create new directory /etc/kubernetes/kubelet.conf.d
        - change mode from '' to '0755'
      * template[/etc/kubernetes/kubelet.conf.d/99-chef.conf] action create
        - create new file /etc/kubernetes/kubelet.conf.d/99-chef.conf
        - update content in file /etc/kubernetes/kubelet.conf.d/99-chef.conf from none to fe452c
+       --- /etc/kubernetes/kubelet.conf.d/99-chef.conf	2026-12-29 09:44:31.059728008 +0000
+       +++ /etc/kubernetes/kubelet.conf.d/.chef-99-chef20261229-4726-691vgj.conf	2026-12-29 09:44:31.059728008 +0000
+       @@ -0,0 +1,11 @@
+       +# Managed by Chef. Local edits are replaced on the next Chef Infra Client run.
+       +apiVersion: kubelet.config.k8s.io/v1beta1
+       +kind: KubeletConfiguration
+       +cgroupDriver: systemd
+       +maxPods: 110
+       +evictionHard:
+       +  memory.available: "100Mi"
+       +  nodefs.available: "10%"
+       +  nodefs.inodesFree: "5%"
+       +  imagefs.available: "15%"
+       +  imagefs.inodesFree: "5%"
        - change mode from '' to '0644'
      * service[kubelet] action nothing (skipped due to action :nothing)
+   [2026-12-29T09:44:31+00:00] WARN: Skipping final node save because override_runlist was given
+
+   Running handlers:
+   Running handlers complete
    Infra Phase complete, 5/7 resources updated in 00 seconds
    ```
 
-   The file now looks like this:
+   The output starts with `Converging 4 resources` because the recipe declares four resources.
+   The summary counts more, because it counts the resources that `sysctl` runs for itself, such as the file in `/etc/sysctl.d` and the command that loads it.
+   Chef Infra Client also prints its version and some startup messages before `Converging`, which this page leaves out, and your checksums and timings differ.
 
-   ```yaml
-   # Managed by Chef. Local edits are replaced on the next Chef Infra Client run.
-   apiVersion: kubelet.config.k8s.io/v1beta1
-   kind: KubeletConfiguration
-   cgroupDriver: systemd
-   maxPods: 110
-   evictionHard:
-     memory.available: "100Mi"
-     nodefs.available: "10%"
-     nodefs.inodesFree: "5%"
-     imagefs.available: "15%"
-     imagefs.inodesFree: "5%"
-   ```
-
-1. Run it again.
-   Nothing has drifted, so nothing changes, and the `directory` and `template` resources report `(up to date)`.
-   This is idempotence, and it's why you can run Chef on a schedule without worrying about what it will do to a node that's already correct.
-
-1. Make a change by hand, as an administrator might during an incident:
+1. Point the kubelet at the drop-in directory.
+   The kubelet doesn't look for drop-in files unless you start it with `--config-dir`, and it won't start if that directory doesn't exist.
+   The converge created the directory, so it's safe to add the flag now.
+   kubeadm reads extra kubelet flags from `KUBELET_EXTRA_ARGS` in `/etc/default/kubelet`, so on a node set up with kubeadm, add the flag there, and add it to the existing value if the file already sets `KUBELET_EXTRA_ARGS`:
 
    ```shell
-   sed -i 's/maxPods: 110/maxPods: 500/' /etc/kubernetes/kubelet.conf.d/99-chef.conf
+   echo 'KUBELET_EXTRA_ARGS=--config-dir=/etc/kubernetes/kubelet.conf.d' > /etc/default/kubelet
+   systemctl restart kubelet
+   ps -o args= -C kubelet | tr ' ' '\n' | grep -- --config
+   ```
+
+   The kubelet now runs with the directory:
+
+   ```text
+   --config=/var/lib/kubelet/config.yaml
+   --config-dir=/etc/kubernetes/kubelet.conf.d
+   ```
+
+1. Check what the kubelet is running.
+   The kubelet reports its merged configuration through the API server.
+   Run this from a machine with `kubectl` access, and replace `<NODE_NAME>` with the name of the node:
+
+   ```shell
+   kubectl get --raw "/api/v1/nodes/<NODE_NAME>/proxy/configz" | jq '.kubeletconfig | {cgroupDriver, maxPods, evictionHard}'
+   kubectl get node <NODE_NAME> -o jsonpath='{.status.capacity.pods}{"\n"}'
+   ```
+
+   The values come from the drop-in file, and the node reports the pod limit as its capacity:
+
+   ```text
+   {
+     "cgroupDriver": "systemd",
+     "maxPods": 110,
+     "evictionHard": {
+       "imagefs.available": "15%",
+       "imagefs.inodesFree": "5%",
+       "memory.available": "100Mi",
+       "nodefs.available": "10%",
+       "nodefs.inodesFree": "5%"
+     }
+   }
+   110
    ```
 
 1. Run the recipe again:
@@ -284,11 +259,55 @@ To see Chef Infra Client apply the cookbook and then undo a manual change, follo
    chef-client -z -o 'recipe[k8s_node_baseline]'
    ```
 
-   Chef Infra Client finds the difference, reverts it, and shows exactly what it changed:
+   Nothing has drifted, so nothing changes.
 
    ```text
-   * template[/etc/kubernetes/kubelet.conf.d/99-chef.conf] action create
-     - update content in file /etc/kubernetes/kubelet.conf.d/99-chef.conf from e7d5ee to fe452c
+   Converging 4 resources
+   Recipe: k8s_node_baseline::default
+     * sysctl[net.ipv4.ip_forward] action apply (up to date)
+     * directory[/etc/kubernetes/kubelet.conf.d] action create (up to date)
+     * template[/etc/kubernetes/kubelet.conf.d/99-chef.conf] action create (up to date)
+     * service[kubelet] action nothing (skipped due to action :nothing)
+   [2026-12-29T09:44:52+00:00] WARN: Skipping final node save because override_runlist was given
+
+   Running handlers:
+   Running handlers complete
+   Infra Phase complete, 0/4 resources updated in 00 seconds
+   ```
+
+   Running Chef Infra Client again on a node that already matches changes nothing, so you can run it on a schedule.
+
+1. Change the file by hand, as an administrator might during an incident:
+
+   ```shell
+   sed -i 's/maxPods: 110/maxPods: 500/' /etc/kubernetes/kubelet.conf.d/99-chef.conf
+   grep maxPods /etc/kubernetes/kubelet.conf.d/99-chef.conf
+   kubectl get node <NODE_NAME> -o jsonpath='{.status.capacity.pods}{"\n"}'
+   ```
+
+   The file now says 500, but the kubelet is still running with the value it read when it started:
+
+   ```text
+   maxPods: 500
+   ```
+
+1. Run the recipe again:
+
+   ```shell
+   chef-client -z -o 'recipe[k8s_node_baseline]'
+   ```
+
+   Chef Infra Client finds the difference, reverts it, and shows what it changed:
+
+   ```text
+   Converging 4 resources
+   Recipe: k8s_node_baseline::default
+     * sysctl[net.ipv4.ip_forward] action apply (up to date)
+     * directory[/etc/kubernetes/kubelet.conf.d] action create (up to date)
+     * template[/etc/kubernetes/kubelet.conf.d/99-chef.conf] action create
+       - update content in file /etc/kubernetes/kubelet.conf.d/99-chef.conf from e7d5ee to fe452c
+       --- /etc/kubernetes/kubelet.conf.d/99-chef.conf	2026-12-29 09:44:52.872217254 +0000
+       +++ /etc/kubernetes/kubelet.conf.d/.chef-99-chef20261229-5362-n6jaht.conf	2026-12-29 09:44:54.401018004 +0000
        @@ -2,7 +2,7 @@
         apiVersion: kubelet.config.k8s.io/v1beta1
         kind: KubeletConfiguration
@@ -297,254 +316,205 @@ To see Chef Infra Client apply the cookbook and then undo a manual change, follo
        +maxPods: 110
         evictionHard:
           memory.available: "100Mi"
+          nodefs.available: "10%"
+     * service[kubelet] action nothing (skipped due to action :nothing)
+   [2026-12-29T09:44:54+00:00] WARN: Skipping final node save because override_runlist was given
+
+   Running handlers:
+   Running handlers complete
+   Infra Phase complete, 1/4 resources updated in 00 seconds
    ```
-
-   The directory and the kernel parameter were already correct, so only the template changed.
-
-The output here is from a test run, trimmed, with paths and timings shortened.
-Your checksums and timings differ.
 
 {{< warning >}}
 
 Chef changes the file on disk.
-It doesn't make the kubelet reload the file.
-On a real node, a corrected file takes effect when the kubelet next starts, so decide how that restart happens before you rely on drift correction.
-See [Roll changes out safely](#roll-changes-out-safely).
+It doesn't make the kubelet read the file again.
+A corrected or changed file takes effect when the kubelet next starts, so decide how that restart happens before you rely on drift correction.
+See [Make the kubelet use a change](#make-the-kubelet-use-a-change).
 
 {{< /warning >}}
-
-For the full sequence of steps in a run, see [the Chef Infra Client run](/client/latest/#the-chef-infra-client-run).
 
 ## Use different settings for different node pools
 
 Clusters usually have more than one kind of node: small and large machines, or nodes for different workloads.
 Keep the logic in the cookbook the same, and change only the attributes.
 
-For example, to give a pool of large nodes a higher pod limit, set the attribute for that pool.
-This first-boot JSON file sets it for one run:
+To give a pool of large nodes a higher pod limit, set the attribute for that pool.
+This JSON file, `large-pool.json`, sets it for one run, and it turns on `restart_kubelet` for a pool where a kubelet restart is acceptable:
 
 ```json
 {
   "k8s_node_baseline": {
-    "max_pods": 250
+    "max_pods": 250,
+    "restart_kubelet": true
   }
 }
 ```
 
 ```shell
-chef-client -z -o 'recipe[k8s_node_baseline]' -j pool.json
+chef-client -z -o 'recipe[k8s_node_baseline]' -j large-pool.json
 ```
 
-The template changes from `maxPods: 110` to `maxPods: 250`, and nothing else changes:
+The template changes, and because the file changed, Chef Infra Client restarts the kubelet at the end of the run:
 
 ```text
--maxPods: 110
-+maxPods: 250
+Converging 4 resources
+Recipe: k8s_node_baseline::default
+  * sysctl[net.ipv4.ip_forward] action apply (up to date)
+  * directory[/etc/kubernetes/kubelet.conf.d] action create (up to date)
+  * template[/etc/kubernetes/kubelet.conf.d/99-chef.conf] action create
+    - update content in file /etc/kubernetes/kubelet.conf.d/99-chef.conf from fe452c to 2e0bec
+    --- /etc/kubernetes/kubelet.conf.d/99-chef.conf	2026-12-29 09:44:54.401018004 +0000
+    +++ /etc/kubernetes/kubelet.conf.d/.chef-99-chef20261229-5639-e0z9gi.conf	2026-12-29 09:45:04.964018009 +0000
+    @@ -2,7 +2,7 @@
+     apiVersion: kubelet.config.k8s.io/v1beta1
+     kind: KubeletConfiguration
+     cgroupDriver: systemd
+    -maxPods: 110
+    +maxPods: 250
+     evictionHard:
+       memory.available: "100Mi"
+       nodefs.available: "10%"
+  * service[kubelet] action nothing (skipped due to action :nothing)
+  * service[kubelet] action restart
+    - restart service service[kubelet]
+[2026-12-29T09:45:05+00:00] WARN: Skipping final node save because override_runlist was given
+
+Running handlers:
+Running handlers complete
+Infra Phase complete, 2/5 resources updated in 00 seconds
 ```
 
-For a fleet, set the attribute in a Policyfile for the pool instead of a JSON file.
-A Policyfile locks a run list and cookbook versions into one versioned revision, and it can carry attributes:
+The kubelet now reports the new value, and the node's capacity follows it:
+
+```shell
+kubectl get --raw "/api/v1/nodes/<NODE_NAME>/proxy/configz" | jq '.kubeletconfig | {maxPods}'
+kubectl get node <NODE_NAME> -o jsonpath='{.status.capacity.pods}{"\n"}'
+```
+
+```text
+{
+  "maxPods": 250
+}
+250
+```
+
+For a group of nodes, set the attributes in a Policyfile instead of a JSON file.
+A Policyfile locks a run list and cookbook versions into one versioned revision, and it can carry attributes.
+Create `policyfiles/k8s-large-nodes.rb` in your repository:
 
 ```ruby
 name 'k8s-large-nodes'
 default_source :supermarket
 run_list 'k8s_node_baseline::default'
-cookbook 'k8s_node_baseline', path: 'cookbooks/k8s_node_baseline'
+cookbook 'k8s_node_baseline', path: '../cookbooks/k8s_node_baseline'
 default['k8s_node_baseline']['max_pods'] = 250
+default['k8s_node_baseline']['restart_kubelet'] = true
 ```
 
-Running `chef install` in the repository evaluates this file and writes `Policyfile.lock.json`, which records the run list, the cookbook, and the attribute.
-See [Policyfiles](/policyfile/) for the full syntax.
+Running `chef install policyfiles/k8s-large-nodes.rb` evaluates this file and writes `policyfiles/k8s-large-nodes.lock.json`, which records the run list, the cookbook, and the attributes.
+After the lock file exists, `chef install` reuses it and doesn't read changes to the attributes, so run `chef update policyfiles/k8s-large-nodes.rb` when you change the Policyfile.
 
-## Test before you ship
-
-A cookbook that changes nodes needs testing before it runs on them.
-Chef Workstation includes the tools for that, so a change can be checked on your workstation or in a disposable machine first.
-
-| Tool | What it checks |
-| --- | --- |
-| Cookstyle | Style and common mistakes in your Chef Infra code |
-| [ChefSpec](/workstation/latest/tools/chefspec/) | What a recipe would do, without running it on a system |
-| [Test Kitchen](/workstation/latest/tools/kitchen/) | Whether the cookbook converges on a real, throwaway machine, and whether the result passes your tests |
-| [Chef InSpec](/inspec/latest/) | Whether the finished system meets requirements |
-
-Here's a ChefSpec test for this cookbook.
-Create `cookbooks/k8s_node_baseline/spec/unit/recipes/default_spec.rb`:
-
-```ruby
-require 'chefspec'
-
-describe 'k8s_node_baseline::default' do
-  platform 'ubuntu'
-
-  it 'enables IPv4 forwarding' do
-    expect(chef_run).to apply_sysctl('net.ipv4.ip_forward').with(value: '1')
-  end
-
-  it 'writes the kubelet drop-in with the systemd cgroup driver' do
-    expect(chef_run).to render_file('/etc/kubernetes/kubelet.conf.d/99-chef.conf')
-      .with_content(/cgroupDriver: systemd/)
-  end
-
-  it 'does not restart the kubelet by default' do
-    template = chef_run.template('/etc/kubernetes/kubelet.conf.d/99-chef.conf')
-    expect(template).not_to notify('service[kubelet]').to(:restart)
-  end
-
-  context 'when restart_kubelet is true' do
-    override_attributes['k8s_node_baseline'] = { 'restart_kubelet' => true }
-
-    it 'restarts the kubelet after the drop-in changes' do
-      template = chef_run.template('/etc/kubernetes/kubelet.conf.d/99-chef.conf')
-      expect(template).to notify('service[kubelet]').to(:restart).delayed
-    end
-  end
-end
-```
-
-Run it from the cookbook directory:
+To try the policy on a node, export it from your workstation, copy the exported directory to the node, and run Chef Infra Client from it:
 
 ```shell
-chef exec rspec spec
+chef export policyfiles/k8s-large-nodes.lock.json export
 ```
+
+```shell
+cd export
+chef-client -z
+```
+
+The exported directory carries its own client configuration, so no recipe option is needed.
+On a node that still had `maxPods: 110`, the run applies the values from the Policyfile and restarts the kubelet:
 
 ```text
-....
+Converging 4 resources
+Recipe: k8s_node_baseline::default
+  * sysctl[net.ipv4.ip_forward] action apply (up to date)
+  * directory[/etc/kubernetes/kubelet.conf.d] action create (up to date)
+  * template[/etc/kubernetes/kubelet.conf.d/99-chef.conf] action create
+    - update content in file /etc/kubernetes/kubelet.conf.d/99-chef.conf from fe452c to 2e0bec
+    --- /etc/kubernetes/kubelet.conf.d/99-chef.conf	2026-12-29 09:46:48.109629001 +0000
+    +++ /etc/kubernetes/kubelet.conf.d/.chef-99-chef20261229-6935-bxlvyu.conf	2026-12-29 09:47:09.933629012 +0000
+    @@ -2,7 +2,7 @@
+     apiVersion: kubelet.config.k8s.io/v1beta1
+     kind: KubeletConfiguration
+     cgroupDriver: systemd
+    -maxPods: 110
+    +maxPods: 250
+     evictionHard:
+       memory.available: "100Mi"
+       nodefs.available: "10%"
+  * service[kubelet] action nothing (skipped due to action :nothing)
+  * service[kubelet] action restart
+    - restart service service[kubelet]
 
-4 examples, 0 failures
+Running handlers:
+Running handlers complete
+Infra Phase complete, 2/5 resources updated in 00 seconds
 ```
 
-ChefSpec runs the recipe in memory, so you can run this test on a laptop, even though the `sysctl` resource is for Linux.
-It checks that the restart notification is declared, but it doesn't restart a kubelet.
-Use Test Kitchen to converge the cookbook on a Linux machine before you roll it out.
-The `kitchen.yml` that `chef generate cookbook` creates is the starting point.
+The node's capacity is now 250:
 
-## Roll changes out safely
-
-Changing node configuration on a running cluster carries more risk than changing a stateless server, because the node is running other people's workloads.
-Chef gives you ways to control which nodes change and when.
-The decisions about the workloads on those nodes are yours.
-
-**Promote through policy groups.**
-A Policyfile locks a run list and cookbook versions together into one versioned revision.
-A policy group binds a set of nodes to a specific revision.
-Use one policy group for each node pool, or a small group of nodes to try a change first, and promote the same revision to the next group when it's healthy.
-Nodes in the later groups don't see the change until you promote it.
-Chef Workstation's `chef push` uploads a revision to a policy group:
-
-```shell
-chef install
-chef push canary Policyfile.lock.json
+```text
+250
 ```
 
-See [Policyfiles](/policyfile/) and [policy groups in DSM](/360/latest/use/operators/dsm_operations/#policy-groups).
+To roll a change out gradually, you promote the same Policyfile revision to one group of nodes at a time, so nodes in the later groups don't see the change until you promote it.
+See [Policyfiles](/client/latest/policy/policyfile/) for the syntax and for policy groups.
 
-**Decide how the kubelet picks up a change.**
-The kubelet loads its configuration when it starts.
+## Make the kubelet use a change
+
+The kubelet reads its configuration when it starts, so a changed file only takes effect after a restart.
 You have two options, and the right one depends on the change:
 
 - **Leave `restart_kubelet` off** and restart the kubelet as a separate, planned step, such as in a maintenance window.
 - **Turn `restart_kubelet` on** for a node pool where a kubelet restart is acceptable.
   The `template` then asks the `service` resource to restart the kubelet at the end of the run, but only when the file changed.
 
-**Plan for workloads on the node.**
-The Kubernetes documentation describes how to drain a node before maintenance: `kubectl drain --ignore-daemonsets <node name>` evicts the pods, and `kubectl uncordon <node name>` lets the node take pods again.
-It also describes using PodDisruptionBudgets for applications that need to stay available.
-See [safely drain a node](https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/).
-Chef doesn't run these commands for you, so do them in your own runbook or tooling around the change.
+Chef doesn't move workloads off a node for you.
+The Kubernetes documentation describes how to drain a node before maintenance, and how to let it take pods again afterward:
 
-**Don't edit a node's cgroup driver in place.**
-The Kubernetes documentation calls changing the cgroup driver of a node that has already joined a cluster a sensitive operation, because it can cause errors when the kubelet re-creates the sandbox for pods that exist.
-It recommends replacing the node with one that has the updated configuration when you have automation that makes that practical.
-Treat a cgroup driver change as a node replacement, and use this cookbook to configure the new node.
+```shell
+kubectl drain --ignore-daemonsets <NODE_NAME>
+kubectl uncordon <NODE_NAME>
+```
+
+Run these in your own runbook or tooling around the change.
+See [Safely drain a node](https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/).
 
 ## Run Chef on a schedule
 
-A node stays in a known state only if Chef runs regularly.
-The `chef_client_systemd_timer` resource sets up Chef Infra Client to run as a systemd timer, which is how you manage the schedule with Chef itself:
+A node stays in the state you defined only if Chef runs regularly.
+The `chef_client_systemd_timer` resource sets up Chef Infra Client to run as a systemd timer.
+Set `chef_binary_path` to where `chef-client` is installed on your node, which `command -v chef-client` shows:
 
 ```ruby
 chef_client_systemd_timer 'Run Chef Infra Client every hour' do
   interval '1hr'
+  chef_binary_path '/usr/bin/chef-client'
 end
 ```
 
-By default, the timer runs every 30 minutes with a 5-minute random delay (`splay`), so Chef Infra Client runs on your nodes don't all start at the same time.
+The timer runs `/usr/bin/chef-client -c /etc/chef/client.rb`, so the node needs that client configuration file.
+The timer also adds a random delay of up to five minutes, so Chef Infra Client runs on your nodes don't all start together.
 See [`chef_client_systemd_timer`](/client/latest/resources/bundled/chef_client_systemd_timer/) for every property, and [`chef_client_cron`](/client/latest/resources/bundled/chef_client_cron/) for the cron equivalent.
 
-This snippet is from the resource reference and isn't part of the tested example.
-
 Pick an interval that matches how fast you need drift corrected.
-If `restart_kubelet` is on for a pool, remember that a configuration change can restart the kubelet at any run, so check that the schedule suits that pool.
+If `restart_kubelet` is on for a pool, a configuration change can restart the kubelet at any run, so check that the schedule suits that pool.
 
-## Bring nodes under management
+## Test before you ship
 
-A node is any machine Chef manages.
-Nodes that run Kubernetes enroll the same way as any other Linux node, and they get their cookbooks and policy from the same central service.
-
-| Method | How it works |
-| --- | --- |
-| `knife bootstrap` | Installs Chef Infra Client on a node over SSH and registers it. Add `--policy-name` and `--policy-group` to apply a policy on the first run. See [bootstrap a node](/client/latest/install/bootstrap/). |
-| Chef 360 enrollment | Enroll nodes into Node Management with a self-enrollment key or script, a cookbook, or a CSV file. See [node enrollment](/360/latest/use/operators/node_enrollment/). |
-| First-boot scripts | Install Chef Infra Client with user data or another post-deployment script when a machine is created. See [unattended bootstrapping](/client/latest/install/bootstrap/#unattended-bootstrapping). |
-
-The central service is Chef Declarative State Management (DSM) in Chef 360 Platform, which is the direct replacement for Chef Infra Server.
-All of the capabilities of Chef Infra Server are available in DSM.
-If you run Chef Infra Server today, see [Migrate from Chef Infra Server](/360/latest/migrate/on_prem_to_self_managed/).
-
-## See the state of your nodes
-
-After each run, Chef Infra Client reports a summary of what it did.
-Chef Automate collects those reports and shows the status of your nodes and their Chef Infra Client runs.
-See [client runs](/automate/client_runs/).
-In Chef 360 Platform, the Nodes page shows each node's enrollment level and health, and Chef Courier keeps the history of every job run.
-
-Configuration and compliance answer different questions.
-Chef Infra Client makes the node match your code.
-Chef InSpec checks that the result, and the cluster above it, meets a requirement.
-The [Containers / Kubernetes compliance](/solutions/compliance/containers_kubernetes/) page lists the Kubernetes benchmarks that Chef Compliance covers.
-
-## Chef 360 runs on Kubernetes
-
-Chef 360 Platform Server runs as a set of containers on Kubernetes.
-It runs in one of three ways: Progress hosts it (SaaS), you run it on a cluster that Chef provisions (embedded cluster), or you run it on a cluster you manage (bring your own Kubernetes).
-See [deployment models](/360/latest/chef_360_product/deployment_models/).
-
-If you bring your own Kubernetes, the cluster and the machines under it are yours to manage, and this page applies to them.
-With the embedded cluster, Chef manages the Kubernetes platform for you, so this page is for clusters that you manage.
-See the [BYOK requirements](/360/latest/get_started/on_prem/byok/kubernetes_requirements/).
-
-## What the documentation doesn't say
-
-This page sticks to what the Chef documentation states and what the example proved.
-A few things that people often assume aren't covered, so confirm them before you rely on them:
-
-- **Kubernetes resources.** Chef Infra Client has no resources for Kubernetes API objects, kubeadm, kubectl, or Helm.
-- **Cluster bootstrapping.** The Chef documentation doesn't describe creating or joining a cluster. Use your cluster tooling for that.
-- **Safe node maintenance.** The Chef documentation doesn't describe cordoning or draining a node. The Kubernetes documentation does, and the steps are yours to run.
-- **Community cookbooks.** Supermarket has cookbooks with Kubernetes in the name, but the `kubernetes` cookbook is marked deprecated. Review any community cookbook before you use it.
-- **Other Kubernetes versions.** The settings in the example come from the Kubernetes documentation at the time of writing. Check them for the version you run.
-- **Chef Habitat.** The Chef Habitat release notes list the Kubernetes exporter as removed, so don't plan around it.
-
-## Where to start
-
-If you're new to Chef, start with the example on this page, and then read [the Chef Infra Client run](/client/latest/#the-chef-infra-client-run).
-Before you scale up:
-
-- Pick the settings that must be identical on every node, and put them in a cookbook.
-- Keep values that differ between node pools in attributes, not in recipes, and test every branch.
-- Give each node pool its own policy group, and try every change on a small group first.
-- Decide how the kubelet restarts after a change, and write down how you drain nodes.
-- Run Chef on a schedule, and use Chef Automate to watch the run reports.
-- Check the cluster itself with Chef InSpec.
+A cookbook that changes nodes needs testing before it runs on them.
+Use [Test Kitchen](/workstation/latest/tools/kitchen/) to converge the cookbook on a throwaway Linux machine before you roll it out.
+The `kitchen.yml` that `chef generate cookbook` creates is the starting point.
 
 ## Related documentation
 
 - [Chef Infra Client](/client/latest/)
-- [Chef Workstation](/workstation/latest/)
-- [Chef 360 Platform](/360/latest/)
-- [Declarative State Management](/360/latest/understand/dsm/)
-- [Policyfiles](/policyfile/)
-- [Containers / Kubernetes compliance](/solutions/compliance/containers_kubernetes/)
-- [Kubernetes documentation: Container runtimes](https://kubernetes.io/docs/setup/production-environment/container-runtimes/)
+- [Policyfiles](/client/latest/policy/policyfile/)
 - [Kubernetes documentation: Set kubelet parameters with a configuration file](https://kubernetes.io/docs/tasks/administer-cluster/kubelet-config-file/)
+- [Kubernetes documentation: Container runtimes](https://kubernetes.io/docs/setup/production-environment/container-runtimes/)
+- [Kubernetes documentation: Safely drain a node](https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/)
