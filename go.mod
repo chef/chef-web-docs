@@ -3,7 +3,7 @@ module github.com/chef/chef-web-docs
 go 1.25
 
 require (
-	github.com/chef/automate-private/components/docs-chef-io v0.0.0-20260708133628-d7631f7b3bbc // indirect
+	github.com/chef/automate-private/components/docs-chef-io v0.0.0-20261221173457-2697e990c28d // indirect
 	github.com/chef/chef-docs-theme v0.0.0-20261117132006-c10392cfa95b // indirect
 	github.com/chef/chef-server/docs-chef-io v0.0.0-20260902055333-6a599ba7875b // indirect
 	github.com/chef/compliance-profiles/docs-chef-io v0.0.0-20261123053147-87e866516f9d // indirect
