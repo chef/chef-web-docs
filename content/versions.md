@@ -84,7 +84,6 @@ If you're using one of these products, migrate to a supported version or product
 | Chef Infra Client        | 17 and under         | EOL              | February 5, 2026  | Chef Infra Client latest       |
 | Chef Compliance Server   | All                  | EOL              | December 31, 2018 | Chef Automate latest           |
 | ChefDK                   | All                  | EOL              | December 31, 2020 | Chef Workstation latest        |
-| Chef Infra Server        | 14.x                 | EOL              | December 31, 2025 | Chef 360 Platform              |
 | Chef Infra Server        | 15.x                 | EOL              | November 30, 2026 | Chef 360 Platform              |
 | Chef InSpec              | 4.x and under        | EOL              | July 31, 2026     | Chef InSpec latest             |
 | Chef Manage              | 2.5.x+               | EOL              | February 2026     | Chef 360 Platform              |
