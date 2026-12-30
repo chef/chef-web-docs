@@ -1,5 +1,5 @@
 +++
-title = "Chef Configuration Management"
+title = "Chef Infrastructure Management"
 draft = false
 gh_repo = "chef-web-docs"
 
@@ -16,7 +16,7 @@ gh_repo = "chef-web-docs"
   weight = 1
 +++
 
-Chef Configuration Management configures servers and other systems from code with Chef Infra.
+Chef Infrastructure Management configures servers and other systems from code with Chef Infra.
 You describe packages, files, services, users, and other settings in [cookbooks](/client/latest/cookbooks/),
 and [Chef Infra Client](/client/latest/) applies that state to each system, changing only what doesn't match.
 
@@ -45,9 +45,6 @@ Start here:
 
 ## Infrastructure configuration
 
-Explore how Chef Infra manages [virtual machines](/solutions/infra_management/virtual_machines/) and
-[Windows nodes](/solutions/infra_management/windows/).
-
 ### What you can manage
 
 Built-in [resources](/client/latest/resources/) manage packages, files and directories, templates, services,
@@ -57,6 +54,9 @@ Built-in [resources](/client/latest/resources/) manage packages, files and direc
 [scheduled tasks](/client/latest/resources/bundled/windows_task/).
 For anything the built-in set doesn't cover, write a [custom resource](/client/latest/resources/custom/)
 or use a community cookbook from [Chef Supermarket](https://supermarket.chef.io/).
+
+For platform-specific guidance, see [Virtual machine configuration management](/solutions/infra_management/virtual_machines/) and [Windows configuration management](/solutions/infra_management/windows/).
+For VM benchmark audit and remediation coverage, see [Virtualization compliance coverage](/solutions/compliance/virtualization/).
 
 ### How you run Chef Infra Client
 
@@ -130,7 +130,7 @@ Use Chef Infra to correct the settings behind failing controls, and run the asse
 ## Supported platforms
 
 Chef Infra Client 19 runs on the platforms listed in
-[Chef Infra Client supported platforms](/platforms/#chef-infra-client).
+[Chef Infra Client supported platforms](/platforms/#chef-infra-client-support-19).
 For memory, disk, and cache requirements, see
 [Chef Infra Client system requirements](/client/latest/install/system_requirements/).
 To install it, see [Install Chef Infra Client](/client/latest/install/).

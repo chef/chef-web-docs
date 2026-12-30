@@ -7,74 +7,74 @@ gh_repo = "chef-web-docs"
   identifier = "overview/solutions/infra_management/windows"
   parent = "overview/solutions/infra_management"
   title = "Windows configuration management"
-  weight = 70
+  weight = 20
 +++
 
-Windows servers and workstations accumulate settings that nobody tracks: roles and features, registry values, services, firewall rules, scheduled tasks, and installed software.
+Chef Infra Client helps you configure and maintain Windows servers and workstations.
+You define settings in cookbooks, such as which software to install or which services to run.
+Each time Chef Infra Client runs, it checks those settings and makes changes where needed.
 
-Chef Infra Client manages these settings from code.
-It uses the same cookbooks, recipes, and policies you use for Linux, and adds resources built for Windows, including Windows features, registry keys, services, scheduled tasks, firewall rules, and PowerShell Desired State Configuration (DSC).
-You describe the state you want, and Chef Infra Client changes only what doesn't match.
-
-This page explains how to install Chef Infra Client on Windows, what you can manage, and how to configure and maintain Windows nodes.
-For an overview of the solution, see [Chef Configuration Management](/solutions/infra_management/).
-For virtual machine workflows, also see [Virtual machine configuration management](/solutions/infra_management/virtual_machines/).
+This page covers how to install Chef Infra Client and manage Windows nodes.
+For an overview of the solution, see [Chef Infrastructure Management](/solutions/infra_management/).
 
 ## When to use Chef Infra for Windows
 
-| Situation | What Chef Infra does |
-| --- | --- |
-| You build servers that need the same roles, features, and settings every time | Installs Windows features and applies registry, service, and firewall settings from one cookbook |
-| Administrators change settings by hand and servers drift apart | Runs on a schedule and reverts any setting that no longer matches the cookbook |
-| You already manage some settings with PowerShell scripts or DSC | Runs your scripts and DSC resources from a recipe, with guards that stop them from repeating work |
-| You deploy and update software on many Windows machines | Installs MSI, EXE, Chocolatey, and PowerShell packages and keeps them at the version you set |
-| You need to harden Windows Server to a security benchmark | Applies security settings and checks them with Chef InSpec |
+Use Chef Infra when you need to configure multiple Windows machines consistently.
+For example, you can use the same cookbook to install IIS and configure firewall rules on a group of web servers.
+Test cookbook changes before rolling them out to your nodes.
+
+If you already use PowerShell scripts or Desired State Configuration (DSC), you can run them from a cookbook.
+You can also use built-in Chef resources to manage Windows settings directly.
 
 ## How Chef Infra manages Windows nodes
 
-You write and test cookbooks on a workstation and upload them to Chef Infra Server or Chef 360 Platform Declarative State Management (DSM).
-Chef Infra Client runs on each Windows node as a scheduled task, downloads the cookbooks assigned to that node, and applies them.
-After each run, it reports the results to Chef Automate.
+You can develop and test cookbooks with Chef Workstation and store them in Chef Infra Server or Chef 360 Platform Declarative State Management (DSM).
+A Policyfile or run-list selects the recipes for a node.
+Chef Infra Client runs on the Windows node and applies those recipes.
+You can schedule runs to check the configuration over time.
+If you use Chef Automate and configure reporting, you can review results on the [Client Runs](/automate/client_runs/) page.
 
 ## Before you begin
 
-Each Windows node that runs Chef Infra Client needs the following:
+To write and test cookbooks or run `knife` commands, install [Chef Workstation](/workstation/latest/) on your workstation.
+To bootstrap Chef Infra Client 19 or later, use Chef Workstation 26 or later.
+Check the [Chef Infra Client licensing requirements](/client/latest/license/) for your installation and workflow.
 
-- **A supported Windows version:** Chef Infra Client 19 runs on x64 versions of Windows 10, Windows 11, Windows Server 2016, Windows Server 2019, and Windows Server 2022.
-  See [Chef Infra Client supported platforms](/platforms/#chef-infra-client).
-- **Memory:** At least 512 MB of RAM during a Chef Infra Client run.
-- **Disk space:** At least 2.1 GB for the Chef Infra Client binaries, plus space for the cache directory that holds downloaded cookbooks and packages.
-- **Network access:** HTTPS access from the node to Chef Infra Server or Chef 360 Platform DSM.
-- **Administrator privileges:** Required to converge most recipes.
-- **A Chef license key:** Required when a bootstrap or install downloads Chef software.
-  See [Chef license key](/licensing/license_key/).
+Each Windows node that runs Chef Infra Client needs:
 
-To bootstrap nodes from your workstation, you also need Windows Remote Management (WinRM) access to each node.
-The node must be reachable on the ports that you configured for WinRM over HTTP or HTTPS.
+- A [supported Windows version](/platforms/#chef-infra-client).
+- At least 512 MB of RAM during a Chef Infra Client run, at least 2.1 GB for the binaries, and cache space for downloaded cookbooks and packages.
+  See [Chef Infra Client system requirements](/client/latest/install/system_requirements/).
+- Network access to Chef Infra Server or Chef 360 Platform DSM, if you use either to distribute configuration.
+- Administrator privileges for recipes that require elevation.
+- A synchronized system clock, particularly when authenticating with Chef Infra Server.
+
+To bootstrap over Windows Remote Management (WinRM), your workstation also needs network access to the configured WinRM port and credentials for the node.
 Knife supports NT LAN Manager (NTLM) and Kerberos authentication for WinRM.
-For the full requirements, see [Chef Infra Client system requirements](/client/latest/install/system_requirements/).
 
 ## Install Chef Infra Client on Windows nodes
 
-You can install Chef Infra Client on a Windows node in any of these ways:
+Choose a method that fits how you provision and manage your Windows nodes:
 
-| Method | Use for |
-| --- | --- |
-| [`knife bootstrap` over WinRM](#bootstrap-a-windows-node) | Installing and registering nodes from a workstation |
-| [Unattended bootstrap](#bootstrap-without-winrm) | Nodes created automatically from an image or with user data |
-| Microsoft Installer Package (MSI) | Installing on one node, or building the client into an image |
-| An existing Windows management process, such as System Center | Using the deployment tooling you already run |
+- **Existing nodes:** [Bootstrap over WinRM](#bootstrap-a-windows-node) from your workstation to install Chef Infra Client and register the node.
+- **Automatically provisioned nodes:** Use an [unattended bootstrap](#bootstrap-without-winrm) when nodes need to register as part of their startup process.
+- **Manual or image-based installation:** Install the Microsoft Installer Package (MSI) from [Chef Downloads](https://www.chef.io/downloads) on a node or include it in an image.
+  Installation alone doesn't register the node with Chef Infra Server.
+- **Existing deployment tools:** Use a Windows management process such as System Center to distribute the installation package.
 
-The MSI is available from [Chef Downloads](https://www.chef.io/downloads).
+[Chef Infra Client Agentless Mode](/client/latest/features/agentless/) supports Linux targets; use a local Chef Infra Client installation for the Windows workflows on this page.
 
 ### Bootstrap a Windows node
 
-Run `knife bootstrap` from your workstation with the WinRM protocol.
-Knife connects to the node, installs Chef Infra Client with the MSI, and runs it with the run list or policy you specify.
+Use this method for a Windows node that your workstation can reach over WinRM.
+Configure `knife` to connect to Chef Infra Server and upload the cookbook before bootstrapping.
+The example uses a WinRM HTTPS listener and an account with administrator privileges on the node.
+Configure the workstation to trust the listener's certificate.
+To install Chef Infra Client, register the node, and apply the initial run-list, run:
 
 ```shell
 # Bootstrap a Windows node over WinRM with a run list
-knife bootstrap <address> -o winrm -U <username> -P '<password>' \
+knife bootstrap <address> -o winrm --winrm-ssl -U <username> -P '<password>' \
   --node-name <node-name> --run-list 'recipe[<cookbook>]'
 ```
 
@@ -85,19 +85,24 @@ Replace the following:
 - `<node-name>`: a unique name for the node.
 - `<cookbook>`: the cookbook that the first run applies.
 
-To assign a Policyfile instead of a run list, replace `--run-list` with `--policy-name <policy-name> --policy-group <policy-group>`.
-To encrypt the WinRM connection, add the `--winrm-ssl` option.
-Your node needs a WinRM HTTPS listener for this option to work.
+Knife connects to the node, installs Chef Infra Client if needed, registers the node, and starts a run with the specified run-list.
+Review the command output for the run result.
+To assign a Policyfile instead, replace `--run-list` with `--policy-name <policy-name> --policy-group <policy-group>`.
 
-> **Note:** Downloading Chef software during a bootstrap requires a [Chef license key](/licensing/license_key/).
+> **Note:** Supplying a password on the command line can expose it in shell history or process information.
+> Follow your organization's practices for handling credentials.
+> Check the [Chef license key guidance](/licensing/license_key/) for software downloads.
 
 ### Bootstrap without WinRM
 
-When you create Windows machines automatically, for example from an image or with user data, build the bootstrap into the machine.
-An unattended bootstrap downloads the MSI, installs it, writes the `first-boot.json` and `client.rb` files, and runs Chef Infra Client.
-Each node needs a unique node name and access to the validation key.
+Use an unattended bootstrap when your provisioning workflow creates Windows nodes without a workstation initiating each bootstrap.
+The workflow installs Chef Infra Client, provides `first-boot.json` and `client.rb`, and starts the initial run.
+Each node needs a unique node name and its own client identity.
+The validator-based example in the linked guide also requires access to a shared validation key.
+Protect that key and provide it securely rather than embedding it in a reusable image.
+The default [validatorless approach](/client/latest/install/bootstrap/#validatorless-bootstrapping) is available when bootstrapping from a workstation.
 
-The following PowerShell excerpt installs Chef Infra Client and turns on the scheduled task:
+For example, the following PowerShell excerpt installs an MSI already present at `C:\chef-client.msi` and configures a scheduled task:
 
 ```powershell
 # Install Chef Infra Client and configure it as a scheduled task
@@ -109,77 +114,87 @@ Start-Process msiexec.exe -ArgumentList @(
 ) -Wait
 ```
 
-For the complete script, including how to download the MSI and write the configuration files, see [Unattended bootstrapping](/client/latest/install/bootstrap/#unattended-bootstrapping).
+This excerpt doesn't download the MSI, create the configuration files, or register the node.
+For a complete example, see [Unattended bootstrapping](/client/latest/install/bootstrap/#unattended-bootstrapping).
 
 ### Run Chef Infra Client on a schedule
 
-To keep configuration in place over time, run Chef Infra Client as a Windows scheduled task.
-You can turn on the task during an MSI install with the `ChefSchTaskFeature` option of the `ADDLOCAL` parameter:
+Schedule Chef Infra Client runs to check and reapply the node's configuration over time.
+Choose how to create the scheduled task:
 
-| `ADDLOCAL` option | What it does |
-| --- | --- |
-| `ChefClientFeature` | Installs Chef Infra Client |
-| `ChefSchTaskFeature` | Configures Chef Infra Client as a scheduled task |
-| `ChefPSModuleFeature` | Installs the Chef PowerShell module |
+- **During MSI installation:** Include `ChefSchTaskFeature` in the `ADDLOCAL` parameter.
+  Use `ChefClientFeature` to install Chef Infra Client and `ChefPSModuleFeature` if you also want the Chef PowerShell module.
+  See [Install Chef Infra Client on Windows nodes](/client/latest/integrations/install_windows/) for an MSI example.
+- **From a cookbook:** Add the [`chef_client_scheduled_task`](/client/latest/resources/bundled/chef_client_scheduled_task/) resource to a recipe in the node's run-list.
+  Apply the recipe once to create the task.
 
-You can also manage the task from a cookbook with the [`chef_client_scheduled_task`](/client/latest/resources/bundled/chef_client_scheduled_task/) resource.
-By default, it runs Chef Infra Client every 30 minutes:
+For example, the following resource creates a task using the default 30-minute schedule:
 
 ```ruby
 # Run Chef Infra Client every 30 minutes as a scheduled task
 chef_client_scheduled_task 'Run Chef Infra Client as a scheduled task'
 ```
 
-To run on a different schedule, set the `frequency` and `start_time` properties.
-For example, `frequency 'daily'` with `start_time '01:00'` runs once a day at 01:00.
-The default log file for the scheduled task is `C:\chef\chef-client.log`.
+Before applying the recipe, check that the resource's default `chef_binary_path` matches your installation.
+Set the property explicitly if the executable is in a different location.
+To change the schedule, set `frequency` and `start_time`.
+For example, `frequency 'daily'` and `start_time '01:00'` schedule a daily run at 01:00.
+The `splay` setting can add a delay.
+
+By default, the resource writes to `client.log` in `C:\chef\log`.
+An MSI-configured task can use a different log location, so check the task configuration when troubleshooting.
 
 > **Note:** The `--daemonize` option isn't available on Windows.
 > To run Chef Infra Client as a Windows service, use the `chef-client::service` recipe in the [`chef-client` cookbook](https://supermarket.chef.io/cookbooks/chef-client).
 
 ## What you can manage
 
-The following sections group the resources that Chef Infra Client provides for Windows.
+Chef Infra Client provides Windows-specific resources and cross-platform resources that you can use in your cookbooks.
+Choose resources based on the settings you need to manage, and check each resource's documentation for its properties and platform requirements.
 
 ### Windows-specific resources
 
-| Area | Resources |
-| --- | --- |
-| Roles and features | [`windows_feature`](/client/latest/resources/bundled/windows_feature/), [`windows_feature_dism`](/client/latest/resources/bundled/windows_feature_dism/), [`windows_feature_powershell`](/client/latest/resources/bundled/windows_feature_powershell/) |
-| Registry and environment | [`registry_key`](/client/latest/resources/bundled/registry_key/), [`windows_env`](/client/latest/resources/bundled/windows_env/), [`windows_path`](/client/latest/resources/bundled/windows_path/) |
-| Services and tasks | [`windows_service`](/client/latest/resources/bundled/windows_service/), [`windows_task`](/client/latest/resources/bundled/windows_task/), [`windows_auto_run`](/client/latest/resources/bundled/windows_auto_run/) |
-| Packages and updates | [`windows_package`](/client/latest/resources/bundled/windows_package/), [`msu_package`](/client/latest/resources/bundled/msu_package/), [`cab_package`](/client/latest/resources/bundled/cab_package/), [`chocolatey_package`](/client/latest/resources/bundled/chocolatey_package/), [`powershell_package`](/client/latest/resources/bundled/powershell_package/) |
-| PowerShell and DSC | [`powershell_script`](/client/latest/resources/bundled/powershell_script/), [`dsc_resource`](/client/latest/resources/bundled/dsc_resource/), [`dsc_script`](/client/latest/resources/bundled/dsc_script/) |
-| Security | [`windows_firewall_rule`](/client/latest/resources/bundled/windows_firewall_rule/), [`windows_firewall_profile`](/client/latest/resources/bundled/windows_firewall_profile/), [`windows_security_policy`](/client/latest/resources/bundled/windows_security_policy/), [`windows_audit_policy`](/client/latest/resources/bundled/windows_audit_policy/), [`windows_user_privilege`](/client/latest/resources/bundled/windows_user_privilege/), [`windows_certificate`](/client/latest/resources/bundled/windows_certificate/), [`windows_uac`](/client/latest/resources/bundled/windows_uac/), [`windows_defender`](/client/latest/resources/bundled/windows_defender/) |
-| Domain and network services | [`windows_ad_join`](/client/latest/resources/bundled/windows_ad_join/), [`windows_workgroup`](/client/latest/resources/bundled/windows_workgroup/), [`windows_dns_zone`](/client/latest/resources/bundled/windows_dns_zone/), [`windows_dns_record`](/client/latest/resources/bundled/windows_dns_record/), [`windows_share`](/client/latest/resources/bundled/windows_share/), [`windows_printer`](/client/latest/resources/bundled/windows_printer/) |
+Use these resources to manage Windows settings:
 
-For every bundled resource, see the [resource reference](/client/latest/resources/).
+- **Roles and features:** Use [`windows_feature`](/client/latest/resources/bundled/windows_feature/), [`windows_feature_dism`](/client/latest/resources/bundled/windows_feature_dism/), or [`windows_feature_powershell`](/client/latest/resources/bundled/windows_feature_powershell/).
+- **Registry and environment:** Use [`registry_key`](/client/latest/resources/bundled/registry_key/), [`windows_env`](/client/latest/resources/bundled/windows_env/), and [`windows_path`](/client/latest/resources/bundled/windows_path/).
+- **Services and tasks:** Use [`windows_service`](/client/latest/resources/bundled/windows_service/), [`windows_task`](/client/latest/resources/bundled/windows_task/), and [`windows_auto_run`](/client/latest/resources/bundled/windows_auto_run/).
+- **Packages and updates:** Choose from [`windows_package`](/client/latest/resources/bundled/windows_package/), [`msu_package`](/client/latest/resources/bundled/msu_package/), [`cab_package`](/client/latest/resources/bundled/cab_package/), [`chocolatey_package`](/client/latest/resources/bundled/chocolatey_package/), and [`powershell_package`](/client/latest/resources/bundled/powershell_package/).
+- **PowerShell and DSC:** Use [`powershell_script`](/client/latest/resources/bundled/powershell_script/), [`dsc_resource`](/client/latest/resources/bundled/dsc_resource/), or [`dsc_script`](/client/latest/resources/bundled/dsc_script/) to incorporate existing scripts and configurations.
+- **Security settings:** Use [`windows_firewall_rule`](/client/latest/resources/bundled/windows_firewall_rule/) and [`windows_firewall_profile`](/client/latest/resources/bundled/windows_firewall_profile/) for firewall rules and profiles.
+  Other resources include [`windows_security_policy`](/client/latest/resources/bundled/windows_security_policy/), [`windows_audit_policy`](/client/latest/resources/bundled/windows_audit_policy/), [`windows_user_privilege`](/client/latest/resources/bundled/windows_user_privilege/), [`windows_certificate`](/client/latest/resources/bundled/windows_certificate/), [`windows_uac`](/client/latest/resources/bundled/windows_uac/), and [`windows_defender`](/client/latest/resources/bundled/windows_defender/).
+- **Domain and network services:** Use [`windows_ad_join`](/client/latest/resources/bundled/windows_ad_join/), [`windows_workgroup`](/client/latest/resources/bundled/windows_workgroup/), [`windows_dns_zone`](/client/latest/resources/bundled/windows_dns_zone/), [`windows_dns_record`](/client/latest/resources/bundled/windows_dns_record/), [`windows_share`](/client/latest/resources/bundled/windows_share/), and [`windows_printer`](/client/latest/resources/bundled/windows_printer/).
+
+For the complete list, see the [Chef Infra Client resource reference](/client/latest/resources/).
 
 ### Resources shared with other platforms
 
-These core resources work on Windows the way they do on Linux: `cookbook_file`, `directory`, `execute`, `file`, `group`, `http_request`, `link`, `mount`, `package`, `remote_directory`, `remote_file`, `ruby_block`, `service`, `template`, and `user`.
-The file-based resources (`cookbook_file`, `file`, `remote_file`, and `template`) also support the Windows properties `inherits`, `mode`, and `rights` for file inheritance, octal modes, and access control lists (ACLs).
+You can also use core resources on Windows, including `cookbook_file`, `directory`, `execute`, `file`, `group`, `http_request`, `link`, `mount`, `package`, `remote_directory`, `remote_file`, `ruby_block`, `service`, `template`, and `user`.
+These resources can use platform-specific providers and options, so check the resource reference when adapting a recipe from another platform.
+For example, `cookbook_file`, `file`, `remote_file`, and `template` support the Windows properties `inherits`, `mode`, and `rights` for file inheritance, octal modes, and access control lists (ACLs).
 
 ### Chef-maintained cookbooks
 
-These cookbooks add custom resources for common Windows workloads:
+These cookbooks provide resources for specific Windows workloads.
+Review each cookbook's documentation and compatibility requirements before using it:
 
-| Cookbook | Use for |
-| --- | --- |
-| [`iis`](https://github.com/chef-cookbooks/iis) | Installing and configuring Internet Information Services (IIS) |
-| [`iis_urlrewrite`](https://github.com/chef-cookbooks/iis_urlrewrite) | Installing the IIS URL Rewrite 2.0 extension |
-| [`powershell`](https://github.com/chef-cookbooks/powershell) | Installing and configuring PowerShell |
-| [`vcruntime`](https://github.com/chef-cookbooks/vcruntime) | Installing Microsoft Visual C++ runtimes |
-| [`mingw`](https://github.com/chef-cookbooks/mingw) | Installing MSYS and MinGW compiler toolchains |
-| [`webpi`](https://github.com/chef-cookbooks/webpi) | Running the Microsoft Web Platform Installer |
+- [`iis`](https://github.com/chef-cookbooks/iis) installs and configures Internet Information Services (IIS).
+- [`iis_urlrewrite`](https://github.com/chef-cookbooks/iis_urlrewrite) installs the IIS URL Rewrite 2.0 extension.
+- [`powershell`](https://github.com/chef-cookbooks/powershell) installs and configures PowerShell.
+- [`vcruntime`](https://github.com/chef-cookbooks/vcruntime) installs Microsoft Visual C++ runtimes.
+- [`mingw`](https://github.com/chef-cookbooks/mingw) installs MSYS and MinGW compiler toolchains.
+- [`webpi`](https://github.com/chef-cookbooks/webpi) runs the Microsoft Web Platform Installer.
 
 ## Configure a Windows node with a cookbook
 
-This walkthrough builds a cookbook that installs the IIS role, opens the firewall for web traffic, installs a package, and sets a registry value.
-It uses Chef Infra Server.
-If you use Chef 360 Platform DSM, see [Declarative State Management overview](/360/latest/understand/dsm/) to store and assign the cookbook.
+This example creates and tests a cookbook, uploads it to Chef Infra Server, and applies it to a Windows node.
+The recipe installs the Internet Information Services (IIS) role and a package, opens a firewall port, and sets a registry value.
+Review these changes before applying the cookbook to a node in service.
+If you use Chef 360 Platform DSM instead, see the [Declarative State Management overview](/360/latest/understand/dsm/) for information about storing and assigning cookbooks.
 
-You need [Chef Workstation](/workstation/latest/), a configured `knife` connection to your Chef Infra Server, and a Windows node that you can reach over WinRM.
+Before you begin, install [Chef Workstation](/workstation/latest/), configure `knife` to connect to Chef Infra Server, and ensure the workstation can reach the node over WinRM HTTPS.
+Use Chef Workstation 26 or later to bootstrap Chef Infra Client 19 or later.
+Configure your cookbook path so that `knife` can find the new cookbook.
 
 1. Generate a cookbook:
 
@@ -225,14 +240,21 @@ You need [Chef Workstation](/workstation/latest/), a configured `knife` connecti
 
    Replace `<package-name>`, `<artifact-server>`, `<package>`, and `<sha256-checksum>` with the values for the package you deploy.
 
-1. Test the cookbook with Test Kitchen on a Windows platform before you apply it to a real node.
-   From the cookbook directory, run `kitchen converge` and then `kitchen verify`.
-   For the `kitchen.yml` file, see [Run Test Kitchen](/workstation/latest/tools/kitchen/run/).
+1. Configure Test Kitchen for a supported Windows test instance and add the tests you need.
+   From the cookbook directory, converge the test instance and run the configured tests:
+
+   ```shell
+   # Apply the cookbook and run the configured tests
+   kitchen converge
+   kitchen verify
+   ```
+
+   See [Run Test Kitchen](/workstation/latest/tools/kitchen/run/) for configuration details.
 
 1. Upload the cookbook to Chef Infra Server:
 
    ```shell
-   # Run from the directory that contains the cookbook
+   # Upload the cookbook from the configured cookbook path
    knife cookbook upload win_web
    ```
 
@@ -240,18 +262,23 @@ You need [Chef Workstation](/workstation/latest/), a configured `knife` connecti
 
    ```shell
    # Install Chef Infra Client, register the node, and apply the cookbook
-   knife bootstrap <address> -o winrm -U <username> -P '<password>' \
+   knife bootstrap <address> -o winrm --winrm-ssl -U <username> -P '<password>' \
      --node-name <node-name> --run-list 'recipe[win_web]'
    ```
 
-1. Confirm that the node registered and converged:
+   Replace the placeholders with the values described in [Bootstrap a Windows node](#bootstrap-a-windows-node).
+   Review the bootstrap output to confirm that the Chef Infra Client run completed successfully.
+   Supplying a password on the command line can expose it in shell history or process information.
+
+1. Confirm that the node registered and has the expected run-list:
 
    ```shell
    # Show the node's run list and attributes
    knife node show <node-name>
    ```
 
-   In Chef Automate, the [Client Runs](/automate/client_runs/) page shows the run status and the resources that changed.
+   This command shows the stored node data; it doesn't confirm that the run succeeded.
+   If you use Chef Automate and have configured run reporting, the [Client Runs](/automate/client_runs/) page shows the run status and the resources that changed.
 
 To change the configuration later, edit the cookbook, test it, and upload the new version.
 The node applies the change on its next Chef Infra Client run.
@@ -288,26 +315,27 @@ end
 
 Some changes, such as installing a Windows feature, need a reboot to finish.
 Use the [`reboot`](/client/latest/resources/bundled/reboot/) resource to request one without stopping the run.
-The following example requests a reboot when the run completes successfully:
+The following example requests a reboot at the end of a successful run when Chef Infra Client changes the IIS feature.
+Schedule changes that can restart a node during an appropriate maintenance window.
 
 ```ruby
-# Reboot after the run completes, if the run succeeds
+# Define a reboot that runs only when requested
 reboot 'app_requires_reboot' do
-  action :request_reboot
+  action :nothing
   reason 'Need to reboot when the run completes successfully.'
   delay_mins 5
+end
+
+# Request a reboot when the feature changes
+windows_feature 'Web-Server' do
+  action :install
+  notifies :request_reboot, 'reboot[app_requires_reboot]', :immediately
 end
 ```
 
 ## Check Windows nodes against a security benchmark
 
-Chef Compliance has audit coverage, remediation coverage, or both for these Windows Server benchmarks:
-
-- Center for Internet Security (CIS) benchmarks for Windows Server 2012, 2012 R2, 2016, 2019, 2022, and 2025
-- Security Technical Implementation Guide (STIG) benchmarks for Windows Server 2012, 2012 R2, 2016, 2019, and 2022
-
-To run Chef InSpec profiles during each Chef Infra Client run, turn on the [Compliance Phase](/client/latest/features/chef_compliance_phase/).
-For the versions available for each benchmark, see [Operating systems](/premium_content/operating_systems/).
+For benchmark coverage, see [Windows Server](/solutions/compliance/operating_systems/) and [Windows desktop](/solutions/compliance/desktop_client/) in Chef Compliance.
 
 ## Plan for production
 
@@ -325,7 +353,7 @@ Windows has a few behaviors that you should plan for before you apply a cookbook
 - **Set proxy variables in lowercase.**
   If your nodes use a proxy, set `http_proxy` and `https_proxy` as system environment variables.
 - **Review what the cookbook manages.**
-  The first run on a node that's already in service changes everything that differs from the cookbook.
+  The first run on a node that's already in service can change settings that differ from those specified in the cookbook.
 - **Protect credentials.**
   Don't put passwords in cookbooks, and don't store them in recipes in version control.
   Use WinRM over SSL or Kerberos when you bootstrap.
@@ -334,20 +362,41 @@ Windows has a few behaviors that you should plan for before you apply a cookbook
 
 ## Troubleshoot common problems
 
-| Symptom | Cause and fix |
-| --- | --- |
-| The run reports success but nothing changed | Chef Infra Client ran without administrator privileges. Run it as an administrator, or use the `-A` option to fail the run. |
-| `knife bootstrap` can't connect | WinRM isn't reachable. Check that WinRM is running, that the firewall allows the WinRM port, and that you use a supported authentication method (NTLM or Kerberos). |
-| `401 Unauthorized` when the node registers | The validation key is wrong or missing, or the node's clock is more than 15 minutes off. Check the key, and synchronize the clock. |
-| Commands fail in a directory | The path contains a space. Use a path without spaces. |
-| `chef-client` isn't found | The Chef Infra Client directories aren't in the system `PATH`. Add them, or reinstall from the MSI. |
-| The node can't reach the server through a proxy | The proxy variables are missing or in uppercase. Set `http_proxy` and `https_proxy` in lowercase as system environment variables. |
+### A run reports success but settings haven't changed
+
+Check whether Chef Infra Client ran with the administrator privileges required by the recipe.
+Run it as an administrator, or use the `-A` option to make the run fail when the required privileges are missing.
+
+### Bootstrap can't connect to the node
+
+If `knife bootstrap` can't connect, check that WinRM is running, the firewall allows the configured port, and the credentials and authentication method are correct.
+Knife supports NTLM and Kerberos for WinRM.
+
+### A node can't register
+
+If registration returns `401 Unauthorized`, check the node's clock.
+A drift of more than 15 minutes can cause authentication errors.
+If you use validator-based registration, also check that the validation key is present and correct.
+
+### Commands fail in a directory
+
+Check whether the path contains spaces.
+Some Chef commands can fail when a directory name contains a space; try a path without spaces.
+
+### Chef Infra Client isn't found
+
+If the `chef-client` command isn't found, check that the Chef Infra Client directories are in the system `PATH`.
+Add them if needed, or reinstall Chef Infra Client from the MSI.
+
+### A node can't reach the server through a proxy
+
+Check that you set the `http_proxy` and `https_proxy` system environment variables in lowercase with the appropriate values.
 
 For more detail, see [Troubleshooting](/client/latest/troubleshooting/).
 
 ## Related resources
 
-- [Chef Configuration Management](/solutions/infra_management/)
+- [Chef Infrastructure Management](/solutions/infra_management/)
 - [Virtual machine configuration management](/solutions/infra_management/virtual_machines/)
 - [Chef for Windows](/client/latest/integrations/windows/)
 - [Install Chef Infra Client on Windows nodes](/client/latest/integrations/install_windows/)
