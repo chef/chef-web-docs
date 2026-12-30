@@ -439,9 +439,9 @@ We overhauled the `inspec check` and `inspec export` commands to use the parser 
 
 - We no longer support Ruby 2.7 since it became end-of-life (EOL) in March 2023.
 
-## Chef InSpec 5.24.34
+## Chef InSpec 5.24.35
 
-Release date: December 23, 2026
+Release date: December 31, 2026
 
 ### Bug fixes
 
